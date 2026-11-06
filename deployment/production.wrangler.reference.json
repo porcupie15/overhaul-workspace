@@ -1,0 +1,44 @@
+{
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.js",
+        "**/*.mjs"
+      ]
+    }
+  ],
+  "name": "overhaul-team-k",
+  "d1_databases": [
+    {
+      "migrations_dir": "../drizzle",
+      "database_id": "01e28139-7926-4e9a-addc-5e46807cfed4",
+      "binding": "DB",
+      "database_name": "overhaul-team-db"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "overhaul-team-photos"
+    }
+  ],
+  "main": "./server/index.js",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./client"
+  },
+  "account_id": "6f9b0da4d3831eed82ecef85d53520ac",
+  "no_bundle": true,
+  "compatibility_date": "2026-05-15",
+  "preview_urls": false,
+  "observability": {
+    "logs": {
+      "enabled": true
+    },
+    "enabled": true
+  }
+}

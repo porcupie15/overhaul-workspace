@@ -1,0 +1,18 @@
+import {existsSync,readFileSync,writeFileSync,mkdirSync,cpSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url)),args=process.argv.slice(2),at=args.indexOf('--config');
+if(at<0||!args[at+1])throw Error('Use --config deployment/wrangler.deploy.json. This helper does not deploy.');
+const configPath=path.resolve(root,args[at+1]),config=JSON.parse(readFileSync(configPath,'utf8'));
+if(!config.name||!config.account_id||JSON.stringify(config).includes('YOUR_'))throw Error('Fill in the target configuration first.');
+const production=JSON.parse(readFileSync(path.join(root,'deployment/production.wrangler.reference.json'),'utf8'));
+const productionIds=new Set((production.d1_databases||[]).map(x=>x.database_id));
+if(!args.includes('--allow-production-config')&&(config.name===production.name||(config.d1_databases||[]).some(x=>productionIds.has(x.database_id))))throw Error('Production target refused. Use separate development resources.');
+for(const dir of ['dist/client','dist/server'])if(!existsSync(path.join(root,dir)))throw Error('Run npm run build first.');
+const release=path.join(root,'release');if(existsSync(release))throw Error('release already exists. Rename or remove that generated folder after reviewing it, then retry.');
+mkdirSync(release);cpSync(path.join(root,'dist/client'),path.join(release,'client'),{recursive:true});cpSync(path.join(root,'dist/server'),path.join(release,'server'),{recursive:true});cpSync(path.join(root,'drizzle'),path.join(release,'migrations'),{recursive:true});
+config.main='./server/index.js';config.assets={...(config.assets||{}),directory:'./client'};config.no_bundle=true;
+config.rules=[...(config.rules||[]).filter(r=>r.type!=='ESModule'),{type:'ESModule',globs:['**/*.js','**/*.mjs']}];
+config.d1_databases=(config.d1_databases||[]).map(x=>({...x,migrations_dir:'./migrations'}));
+writeFileSync(path.join(release,'wrangler.json'),JSON.stringify(config,null,2)+'\n');
+console.log('Prepared release for '+config.name+'. Nothing has been deployed. Review release/wrangler.json before running any remote command.');

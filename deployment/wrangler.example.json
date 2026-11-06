@@ -1,0 +1,41 @@
+{
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.js",
+        "**/*.mjs"
+      ]
+    }
+  ],
+  "name": "overhaul-workspace-development",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "overhaul-development-db",
+      "database_id": "YOUR_DEVELOPMENT_DATABASE_ID",
+      "migrations_dir": "../drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "overhaul-development-photos"
+    }
+  ],
+  "main": "./server/index.js",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./client"
+  },
+  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "no_bundle": true,
+  "compatibility_date": "2026-05-15",
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  }
+}

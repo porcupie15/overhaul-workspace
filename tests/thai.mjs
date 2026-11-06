@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {thaiText,TH} from '../lib/thai.mjs';
+for(const term of ['Team Lead','Engineer','Customer','Sign in','Save part','Replacement checklist','Access & passwords','Qty replaced','Review pending device saves','Your session expired. Please sign in again.'])assert.notEqual(thaiText(term),term);
+for(const term of ['000123','SYNTHETIC-MACHINE','admin','Jedsadaporn PHOLDEE','Sample custom project note'])assert.equal(thaiText(term),term);
+assert.equal(thaiText('Page 2 of 10'),'หน้า 2 จาก 10');assert.equal(thaiText('  Save part  '),'  บันทึกรายการ  ');
+const source=fs.readFileSync('app/page.tsx','utf8');const labels=new Set([...source.matchAll(/(?:label|title|text|hint|placeholder|aria-label)="([^"]+)"/g)].map(m=>m[1].replaceAll('&amp;','&')));assert.deepEqual([...labels].filter(x=>/[a-z]/i.test(x)&&thaiText(x)===x),[],'All static form labels / hints / placeholders must have Thai copy');
+for(const [en,th] of Object.entries(TH)){assert(en&&th,'No empty translations');assert(/[\u0e00-\u0e7f]/.test(th),'Thai text required: '+en);}
+console.log('PASS: Thai interface labels for all roles, offline messages, dynamic counts, unchanged identifiers and complete static form-label coverage.');

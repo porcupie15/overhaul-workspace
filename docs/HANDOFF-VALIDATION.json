@@ -1,0 +1,23 @@
+{
+  "original_files_preserved": 147,
+  "packaging_adaptations": [
+    "README.md",
+    ".gitignore"
+  ],
+  "application_source_modified": false,
+  "lockfile_preserved": true,
+  "credential_scan_findings": 0,
+  "data_files_included": false,
+  "checks": [
+    "279 synthetic API requests",
+    "Project/machine access",
+    "Offline queue",
+    "Thai labels",
+    "Excel/PDF reports",
+    "Portable XLSX import test"
+  ],
+  "production_build_passed": true,
+  "typescript_passed": true,
+  "dependencies_for_validation": "Existing locked installation reused through a temporary link; not exported. Fresh network installation was not repeated.",
+  "production_modified": false
+}

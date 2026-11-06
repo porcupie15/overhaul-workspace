@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {machinesForProjects} from '../lib/access.mjs';
+const projects=[{id:'visit-a',machines:['K000001','K000002']},{id:'visit-b',machines:['K000001','K000003']},{id:'visit-c',machines:['K000004']}];
+assert.deepEqual(machinesForProjects(projects,false,[]),[]);
+assert.deepEqual(machinesForProjects(projects,false,['visit-a']),['K000001','K000002']);
+assert.deepEqual(machinesForProjects(projects,false,['visit-b']),['K000001','K000003']);
+assert.deepEqual(machinesForProjects(projects,false,['visit-a','visit-b']),['K000001','K000002','K000003']);
+assert.deepEqual(machinesForProjects(projects,true,[]),['K000001','K000002','K000003','K000004']);
+assert.deepEqual(['K000002'].filter(m=>machinesForProjects(projects,false,['visit-b']).includes(m)),[]);
+console.log('PASS: machine choices follow selected projects, deduplicate repeated machines, and exclude unrelated visits.');

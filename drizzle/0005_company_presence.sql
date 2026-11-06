@@ -1,0 +1,9 @@
+CREATE TABLE customer_companies(id TEXT PRIMARY KEY,name TEXT NOT NULL,company_key TEXT NOT NULL UNIQUE,password TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,all_projects INTEGER NOT NULL DEFAULT 0,projects TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+ALTER TABLE sessions ADD COLUMN company_id TEXT;
+ALTER TABLE sessions ADD COLUMN company TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN company_version INTEGER;
+ALTER TABLE sessions ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN project_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN machine TEXT NOT NULL DEFAULT '';
+CREATE INDEX session_presence ON sessions(last_seen);
+ALTER TABLE role_credentials ADD COLUMN customer_managed INTEGER NOT NULL DEFAULT 0;

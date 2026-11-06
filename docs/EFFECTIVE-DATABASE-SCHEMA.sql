@@ -1,0 +1,119 @@
+-- Effective schema after migrations 0000 through 0006. Structure only; no data.
+
+CREATE TABLE `admin_recovery` (
+	`code_hash` text PRIMARY KEY NOT NULL,
+	`created_at` text NOT NULL,
+	`used_at` text,
+	`claim` text
+);
+
+CREATE TABLE `audit` (
+	`id` text PRIMARY KEY NOT NULL,
+	`project_id` text,
+	`entity_id` text,
+	`action` text NOT NULL,
+	`name` text NOT NULL,
+	`role` text NOT NULL,
+	`detail` text NOT NULL,
+	`created_at` text NOT NULL
+);
+
+CREATE TABLE customer_companies(id TEXT PRIMARY KEY,name TEXT NOT NULL,company_key TEXT NOT NULL UNIQUE,password TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,all_projects INTEGER NOT NULL DEFAULT 0,projects TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+
+CREATE TABLE `engineer_users` (
+	`username` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`active` integer DEFAULT 1 NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL
+, `all_machines` integer DEFAULT 1 NOT NULL, `machines` text DEFAULT '[]' NOT NULL, all_projects integer NOT NULL DEFAULT 1, projects text NOT NULL DEFAULT '[]', password text);
+
+CREATE TABLE `file_cleanup` (
+	`key` text PRIMARY KEY NOT NULL,
+	`created_at` text NOT NULL
+);
+
+CREATE TABLE import_backups (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL, machine TEXT NOT NULL, digest TEXT NOT NULL, object_key TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
+
+CREATE TABLE `issues` (
+	`id` text PRIMARY KEY NOT NULL,
+	`project_id` text NOT NULL,
+	`part_id` text NOT NULL,
+	`data` text NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`owner` text NOT NULL,
+	`modified_at` text NOT NULL,
+	`mutation` text NOT NULL,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`part_id`) REFERENCES `parts`(`id`) ON UPDATE no action ON DELETE no action
+);
+
+CREATE TABLE `notes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`project_id` text NOT NULL,
+	`data` text NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`owner` text NOT NULL,
+	`modified_at` text NOT NULL,
+	`mutation` text NOT NULL,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE no action
+);
+
+CREATE TABLE `parts` (
+	`id` text PRIMARY KEY NOT NULL,
+	`project_id` text NOT NULL,
+	`data` text NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`owner` text DEFAULT '' NOT NULL,
+	`modified_at` text DEFAULT '' NOT NULL,
+	`mutation` text NOT NULL,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE no action
+);
+
+CREATE TABLE `projects` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`start_date` text NOT NULL,
+	`end_date` text NOT NULL,
+	`status` text DEFAULT 'Active' NOT NULL,
+	`customer_visible` integer DEFAULT 0 NOT NULL,
+	`revision` integer DEFAULT 1 NOT NULL,
+	`created_by` text NOT NULL,
+	`updated_by` text NOT NULL,
+	`updated_at` text NOT NULL,
+	`deleted_at` text
+, removed_machines TEXT NOT NULL DEFAULT '[]');
+
+CREATE TABLE `rate_limits` (
+	`key` text PRIMARY KEY NOT NULL,
+	`attempts` integer DEFAULT 0 NOT NULL,
+	`expires_at` integer NOT NULL
+);
+
+CREATE TABLE `role_credentials` (
+	`role` text PRIMARY KEY NOT NULL,
+	`password` text NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`updated_at` text NOT NULL
+, customer_managed INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE `sessions` (
+	`token` text PRIMARY KEY NOT NULL,
+	`role` text NOT NULL,
+	`name` text NOT NULL,
+	`role_version` integer NOT NULL,
+	`csrf` text NOT NULL,
+	`expires_at` integer NOT NULL
+, company_id TEXT, company TEXT NOT NULL DEFAULT '', company_version INTEGER, last_seen INTEGER NOT NULL DEFAULT 0, project_id TEXT NOT NULL DEFAULT '', machine TEXT NOT NULL DEFAULT '');
+
+CREATE INDEX `audit_project_time` ON `audit` (`project_id`,`created_at`);
+
+CREATE UNIQUE INDEX backup_project_digest ON import_backups(project_id,digest);
+
+CREATE INDEX `issues_project` ON `issues` (`project_id`);
+
+CREATE INDEX `notes_project` ON `notes` (`project_id`);
+
+CREATE INDEX `parts_project` ON `parts` (`project_id`);
+
+CREATE INDEX session_presence ON sessions(last_seen);

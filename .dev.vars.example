@@ -1,0 +1,2 @@
+# Copy to .dev.vars for LOCAL development only. Set your own random value.
+BOOTSTRAP_TOKEN=

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {buildFinalReport} from '../lib/report.mjs';
+import {buildWorkbookBytes} from '../lib/files.mjs';
+const project={id:'SYNTHETIC-PROJECT',name:'SYNTHETIC / TEST ONLY',status:'Finished',start_date:'2026-10-01',end_date:'2026-10-20'};
+const part={id:'part-1',machine:'DEMO-A',category:'001 Test',material:'000123',designation:'SYNTHETIC TEST PART',quantity:0,recommended:0,ordered:2,replaced:1,order_no:'000045',order_pos:'000010',status:'Blocked',note:'PRIVATE TEST COMMENT',owner:'Private engineer',modified_at:'2026-10-19T23:00:00Z',has_image:true};
+const issue={id:'issue-1',part_id:'part-1',type:'Damaged',severity:'High',status:'Resolved',details:'PRIVATE TEST DAMAGE',resolution:'PRIVATE TEST REPLACEMENT',customer_summary:'Approved synthetic summary',customer_visible:true,owner:'Private engineer',has_image:true,modified_at:'2026-10-20T01:00:00Z'};
+const data={project,parts:[part,{...part,id:'part-2',machine:'DEMO-B',replaced:2,status:'Done',note:'=1+1'}],issues:[issue,{...issue,id:'issue-2',customer_visible:false,status:'Open'}],notes:[{date:'2026-10-02',summary:'PRIVATE TEST MEETING',decisions:'Test only',action:'Test only',owner:'Private engineer',modified_at:'2026-10-02T01:00:00Z'}]};
+const report=buildFinalReport(data,{origin:'https://example.test'});assert.equal(report.sheets.length,6);assert(!report.filename.includes('/'));
+const parts=report.sheets.find(s=>s.name==='Parts');assert.equal(parts.rows.length,3);assert.equal(parts.rows[1][0],'000123');assert.equal(parts.rows[1][5],'000010');assert.equal(parts.rows[1][6],0);assert.equal(parts.rows[1][11],-1);assert(parts.rows[1].some(v=>v instanceof Date&&v.toISOString().startsWith('2026-10-20')));
+const history=report.sheets.find(s=>s.name==='Issue history');assert.equal(history.rows[1][1].location,"'Parts'!A2");assert.equal(report.sheets.find(s=>s.name==='Follow-up').rows.length,2);
+const customer=buildFinalReport(data,{customer:true,origin:'https://example.test'});assert.equal(customer.sheets.length,5);assert(!JSON.stringify(customer).includes('PRIVATE TEST'));assert(!JSON.stringify(customer).includes('Private engineer'));assert.equal(customer.sheets.find(s=>s.name==='Issue history').rows.length,3);
+const bytes=buildWorkbookBytes(report.sheets);assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);fs.writeFileSync('.sites-runtime/report-fixture.xlsx',bytes);
+console.log('PASS: report sorting, exact IDs and leading zeros, dates, receipt variance, linked issue history, follow-up selection, customer privacy and XLSX package.');
