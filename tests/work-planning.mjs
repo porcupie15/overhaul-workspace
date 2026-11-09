@@ -1,3 +1,4 @@
+import {partData} from '../lib/domain.mjs';
 import {buildFinalReport} from '../lib/report.mjs';import {buildPrintReport} from '../lib/print-report.mjs';
 import assert from 'node:assert/strict';import fs from 'node:fs';import {DatabaseSync} from 'node:sqlite';import {handleApi} from '../lib/server.mjs';import {taskMetrics,weightedProgress} from '../lib/work-domain.mjs';
 const native=new DatabaseSync(':memory:');native.exec('PRAGMA foreign_keys=ON');for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())native.exec(fs.readFileSync('drizzle/'+file,'utf8'));
@@ -34,6 +35,22 @@ assert.equal((await call(`projects/${pid}/work/tasks/${tid}/progress`,'POST',{ve
 const entry=(await call(`projects/${pid}/work/entries`,'PUT',{machine:'K123456',date:'2026-11-07',internal_comment:'PRIVATE DAILY DETAILS',external_comment:'Shared work update'},a)).data.id;assert(entry);
 work=(await call(`projects/${pid}/work?date=2026-11-07`,'GET',undefined,customer)).data;assert(!JSON.stringify(work).includes('PRIVATE DAILY'));assert.equal(work.entries[0].external_comment,'Shared work update');assert(!('owner_key' in work.tasks[0]));assert.deepEqual(work.plan_history,[]);
 const png=new Uint8Array([137,80,78,71,13,10,26,10]);const form=new FormData();form.set('file',new Blob([png],{type:'image/png'}),'synthetic.png');const ph=(await call(`projects/${pid}/work/entries/${entry}/photos`,'POST',form,a)).data.id;assert(ph);assert.equal((await response(`projects/${pid}/work/photos/${ph}`,'GET',undefined,customer)).status,404);assert.equal((await call(`projects/${pid}/work/photos/${ph}`,'PUT',{customer_visible:true},b)).status,403);assert.equal((await call(`projects/${pid}/work/photos/${ph}`,'PUT',{customer_visible:true},a)).status,200);assert.equal((await response(`projects/${pid}/work/photos/${ph}`,'GET',undefined,customer)).status,200);
+
+assert.equal((await call(`projects/${pid}/work/photos/${ph}`,'DELETE',{},b)).status,403);
+assert.equal((await call(`projects/${pid}/work/photos/${ph}`,'DELETE',{},customer)).status,403);
+assert.equal((await call(`projects/${pid}/work/photos/${ph}`,'DELETE',{},a)).status,200);
+assert.equal((await response(`projects/${pid}/work/photos/${ph}`,'GET',undefined,customer)).status,404);
+let deletedPhotos=(await call(`projects/${pid}/work?date=2026-11-07`,'GET',undefined,a)).data.entries[0];assert.equal(deletedPhotos.photos.length,0);assert.equal(deletedPhotos.deleted_photos.length,1);assert(objects.has('work-notes/'+pid+'/'+ph),'deletion retains the object for restore');
+assert.equal((await call(`projects/${pid}/work/photos/${ph}/restore`,'PUT',{},a)).status,200);
+assert.equal((await response(`projects/${pid}/work/photos/${ph}`,'GET',undefined,customer)).status,200);
+const sharePart=(await call('projects/'+pid,'GET',undefined,lead)).data.parts[0];
+assert.equal((await call(`projects/${pid}/parts/${sharePart.id}`,'PUT',{version:1,replaced:1},lead)).status,400);
+assert.equal((await call(`projects/${pid}/parts/${sharePart.id}`,'PUT',{version:1,replaced:1,replacement_reason:'Other'},lead)).status,400);
+assert.equal((await call(`projects/${pid}/parts/${sharePart.id}`,'PUT',{version:1,replaced:1,replacement_reason:'Other',replacement_comment:'Customer supplied an existing spare',note:'CUSTOMER SHARED WORK',note_customer_visible:true},lead)).status,200);
+let sharedData=(await call('projects/'+pid,'GET',undefined,customer)).data;assert.equal(sharedData.parts[0].note,'CUSTOMER SHARED WORK');assert(JSON.stringify(buildFinalReport(sharedData,{customer:true})).includes('CUSTOMER SHARED WORK'));assert(buildPrintReport(sharedData,{customer:true}).html.includes('CUSTOMER SHARED WORK'));
+assert.equal((await call(`projects/${pid}/parts/${sharePart.id}`,'PUT',{version:2,note_customer_visible:false},lead)).status,200);
+sharedData=(await call('projects/'+pid,'GET',undefined,customer)).data;assert(!JSON.stringify(sharedData).includes('CUSTOMER SHARED WORK'));
+assert.throws(()=>partData({...base,replaced:0}),/replacement reason/);
 assert.equal((await call(`projects/${pid}/catalog`,'POST',{parts:[{...base,material:'000999',order_no:'',source_file:'all-parts.xlsx',source_row:10}]},lead)).status,200);
 const catalog=(await call(`projects/${pid}/catalog?machine=K123456&search=000999`,'GET',undefined,a)).data.parts;assert.equal(catalog.length,1);assert.equal(JSON.parse(catalog[0].data).order_no,'');assert.equal((await call('projects/'+pid,'GET',undefined,a)).data.parts.length,1,'unordered catalogue rows never enter checklist');assert.equal((await call(`projects/${pid}/catalog`,'GET',undefined,customer)).status,403);
 const rid=(await call(`projects/${pid}/work/recommendations`,'POST',{catalog_id:catalog[0].id,quantity:3,reason:'Recommended for next service'},a)).data.id;assert(rid);
@@ -82,6 +99,16 @@ let dash=(await call(`projects/${pid}/dashboard-summary`,'GET',undefined,lead)).
 assert.equal((await call(`projects/${pid}/work/tasks/${mt}/progress`,'POST',{version:1,progress:40,date:'2026-11-09'},lead)).status,200);
 for(const who of [lead,customer]){dash=(await call(`projects/${pid}/dashboard-summary`,'GET',undefined,who)).data;assert.equal(dash.taskProgress.byMachine.find(m=>m.machine==='K654321').percentage,40,'dashboard cache invalidated by task save');assert(!JSON.stringify(dash.taskProgress).includes('PRIVATE'));}
 dash=(await call(`projects/${pid}/dashboard-summary`,'GET',undefined,a)).data;assert(!dash.taskProgress.byMachine.some(m=>m.machine==='K654321'),'restricted dashboard excludes other machines');
+
+const noteBody={at_time:'2026-11-04T10:30',comment:'SKU change and ramp up',customer_visible:true};
+assert.equal((await call(`projects/${pid}/timeline/notes`,'POST',noteBody,a)).status,403);assert.equal((await call(`projects/${pid}/timeline/notes`,'POST',noteBody,customer)).status,403);
+const tn=(await call(`projects/${pid}/timeline/notes`,'POST',noteBody,lead));assert.equal(tn.status,200,JSON.stringify(tn.data));const tni=tn.data.id;
+assert.equal((await call(`projects/${pid}/timeline/notes`,'POST',{...noteBody,at_time:'2026-12-01T12:00'},lead)).status,400);
+await call(`projects/${pid}/timeline/notes`,'POST',{...noteBody,at_time:'2026-11-05T14:00',comment:'PRIVATE TIMELINE',customer_visible:false},lead);
+for(const who of [lead,a,customer]){const timeline=(await call(`projects/${pid}/timeline`,'GET',undefined,who)).data;assert(Array.isArray(timeline.tasks));assert(timeline.notes.some(n=>n.id===tni));if(who===customer)assert(!JSON.stringify(timeline).includes('PRIVATE TIMELINE'));if(who===a)assert(!timeline.tasks.some(t=>t.machine==='K654321'));}
+assert.equal((await call(`projects/${pid}/timeline/notes/${tni}`,'PUT',{...noteBody,at_time:'2026-11-06T08:00',version:1},lead)).status,200);assert.equal((await call(`projects/${pid}/timeline/notes/${tni}`,'PUT',{...noteBody,version:1},lead)).status,409);
+const firstRec=native.prepare('SELECT * FROM part_recommendations WHERE project_id=? LIMIT 1').get(pid);for(let n=0;n<102;n++)native.prepare('INSERT INTO part_recommendations(id,project_id,machine,catalog_id,material,designation,quantity,reason,owner_key,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(crypto.randomUUID(),pid,firstRec.machine,firstRec.catalog_id,firstRec.material,firstRec.designation,1,'Synthetic pagination',firstRec.owner_key,firstRec.created_by,firstRec.created_at,firstRec.updated_at);
+let pageData=(await call(`projects/${pid}/timeline`,'GET',undefined,lead)).data;assert.equal(pageData.recommendations.length,100);assert(pageData.nextAfter);const more=(await call(`projects/${pid}/timeline/recommendations?after=${pageData.nextAfter}`,'GET',undefined,lead)).data;assert(more.recommendations.length>0);assert.equal(new Set([...pageData.recommendations,...more.recommendations].map(r=>r.id)).size,104);assert.equal(more.nextAfter,null);
 await call('engineers','PUT',{username:'Worker One',all_sites:false,sites:[sid2],all_projects:true,projects:[],all_machines:true},lead);assert.equal((await call(`projects/${pid}/work`,'GET',undefined,a)).status,404,'live site revocation applies to existing sessions');
 assert.equal((await call('companies','POST',{name:'Scoped customer',password:'scope-customer',current_password:pass.team_lead,active:true,all_sites:false,sites:[sid],all_projects:true,projects:[]},lead)).status,201);const scoped=await login('customer','Visitor','Scoped customer','scope-customer');assert.equal((await call('projects/'+other,'GET',undefined,scoped)).status,404);assert.equal((await call('projects/'+pid,'GET',undefined,scoped)).status,200);
 assert.equal(taskMetrics({planned_days:4,start_date:'2026-11-01',progress:25},'2026-11-01').earnedPoints,1);assert.equal(weightedProgress([{planned_days:4,progress:25},{planned_days:1,progress:100}]).percentage,40);

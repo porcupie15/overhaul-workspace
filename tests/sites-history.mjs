@@ -16,7 +16,7 @@ const site=await createSite('Singha Banglen'),other=await createSite('Other site
 assert.equal((await call('sites','POST',{name:' singha banglen '},lead)).status,409);assert.equal((await call('sites','POST',{name:'Forbidden'},customer)).status,403);
 let sites=(await call('sites','GET',undefined,lead)).data.sites;const s=sites.find(s=>s.id===site);assert.equal((await call('sites/'+site,'PUT',{name:'Singha Banglen Plant',version:s.version},lead)).status,200);assert.equal((await call('sites/'+site,'PUT',{name:'Stale rename',version:s.version},lead)).status,409);
 const base={machine:'K123456',category:'Inspection',material:'000123',designation:'SYNTHETIC BEARING',quantity:2,recommended:2,ordered:2,order_no:'DEMO-ORDER',order_pos:'000010',status:'Not started',replaced:null};
-async function createProject(site_id,start,end,replaced){const r=await call('projects','POST',{site_id,name:'SYNTHETIC '+start,start,end,parts:[{...base,replaced,status:replaced==null?'Not started':'Done'}, {...base,material:'000456',machine:'K999999'}]},lead);assert.equal(r.status,201,JSON.stringify(r.data));return r.data.id;}
+async function createProject(site_id,start,end,replaced){const r=await call('projects','POST',{site_id,name:'SYNTHETIC '+start,start,end,parts:[{...base,replaced,replacement_reason:'Replacement not required',status:replaced==null?'Not started':'Done'}, {...base,material:'000456',machine:'K999999'}]},lead);assert.equal(r.status,201,JSON.stringify(r.data));return r.data.id;}
 const p24=await createProject(site,'2024-10-01','2024-10-20',0),p25=await createProject(site,'2025-10-25','2025-11-10',2),p26=await createProject(site,'2026-11-01','2026-11-20',null),secret=await createProject(other,'2025-11-01','2025-11-20',8);
 assert.equal((await call('projects','POST',{site_id:'missing',name:'Invalid'},lead)).status,404);
 let data=(await call('projects/'+p25,'GET',undefined,lead)).data;
@@ -33,7 +33,8 @@ assert.equal((await call(`sites/${site}/history?machine=K123456&material=000123`
 const ids=new Set();let cursor='';do{r=await call(`sites/${site}/history?machine=K123456&limit=1${cursor?'&cursor='+encodeURIComponent(cursor):''}`,'GET',undefined,lead);assert.equal(r.status,200);for(const p of r.data.records){assert(!ids.has(p.id));ids.add(p.id);}cursor=r.data.nextCursor;}while(cursor);assert.equal(ids.size,3);
 assert.equal((await call(`sites/${site}/history?machine=K123456&cursor=bad`,'GET',undefined,lead)).status,400);
 data=(await call('projects/'+p26,'GET',undefined,lead)).data;const part=data.parts[0];
-assert.equal((await call(`projects/${p26}/parts/${part.id}`,'PUT',{version:1,status:'Done',replaced:1},engineer)).status,200,'variance explanations are optional');
+assert.equal((await call(`projects/${p26}/parts/${part.id}`,'PUT',{version:1,status:'Done',replaced:1},engineer)).status,400,'variance explanations are required');
+assert.equal((await call(`projects/${p26}/parts/${part.id}`,'PUT',{version:1,status:'Done',replaced:1,replacement_reason:'Partial replacement / work pending'},engineer)).status,200);
 const reason="Used customer's spare stock",comment='PRIVATE OPTIONAL REASON';
 assert.equal((await call(`projects/${p26}/parts/${part.id}`,'PUT',{version:2,replaced:3,replacement_reason:reason,replacement_comment:comment},engineer)).status,200);
 r=await call(`sites/${site}/history?machine=K123456&year=2026`,'GET',undefined,engineer);assert.equal(r.data.records[0].replacement_reason,reason);assert.equal(r.data.records[0].replacement_comment,comment);
@@ -49,4 +50,4 @@ assert.equal((await call(`sites/${site}/history?machine=K123456&year=2026`,'GET'
 data=(await call('projects/'+p25,'GET',undefined,lead)).data;await call(`projects/${p25}/settings`,'PUT',{version:data.project.revision,site_id:other},lead);
 assert.equal((await call(`sites/${site}/history?machine=K123456&year=2025`,'GET',undefined,lead)).data.records.length,0);
 assert.deepEqual(servicePeriod('2024','02'),{start:'2024-02-01',end:'2024-02-29'});
-console.log(`PASS: ${requests} requests; sites, renaming/CAS, project assignment, period overlap, paginated machine history, role isolation, optional reasons, offline persistence and report privacy.`);
+console.log(`PASS: ${requests} requests; sites, renaming/CAS, project assignment, period overlap, paginated machine history, role isolation, required reasons, offline persistence and report privacy.`);

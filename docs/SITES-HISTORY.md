@@ -1,4 +1,4 @@
-# Sites, machine history and optional replacement reasons
+# Sites, machine history and required replacement reasons
 
 The workspace now starts with sites (for example, Singha Banglen). Each site has two views:
 
@@ -9,11 +9,11 @@ Administration can create or rename sites and change a project's site in Project
 
 The visible **Team Lead** role is renamed **Administration**. The internal `team_lead` key, admin username, passwords, sessions and permissions stay compatible.
 
-When Qty replaced is above or below Qty ordered, leaving the quantity field or saving opens an optional explanation dialog. Reasons include customer spare stock, reuse of an existing customer part, extra worn/damaged parts, unavailable parts, unnecessary replacement, partial work and Other. Both the reason and additional comment are optional; **Skip for now** continues without them. Explanations persist through offline saves, appear in authorized machine history and internal Excel/PDF exception reports, and clear when quantities match or the replacement quantity is unrecorded.
+When Qty replaced is above or below Qty ordered, leaving the quantity field or saving opens a required explanation dialog. Reasons include customer spare stock, reuse of an existing customer part, extra worn/damaged parts, unavailable parts, unnecessary replacement, partial work and Other. A reason is required before saving any mismatch; selecting Other also requires an explanation. Back to part closes the prompt to adjust the entry and does not save it. This supersedes the earlier optional-reason workflow. Explanations persist through offline saves, appear in authorized machine history and internal Excel/PDF exception reports, and clear when quantities match or the replacement quantity is unrecorded.
 
 ## Validation
 
-`tests/sites-history.mjs` covers populated-database migration, site naming and optimistic rename conflicts, project site assignment, overlapping service-period filters, exact material matching, stable pagination, cross-site/project/machine isolation, customer redaction, optional explanations, offline persistence, report privacy and removed machines. It adds 49 integration requests. Existing suites, TypeScript and the production build also pass.
+`tests/sites-history.mjs` covers populated-database migration, site naming and optimistic rename conflicts, project site assignment, overlapping service-period filters, exact material matching, stable pagination, cross-site/project/machine isolation, customer redaction, required explanations, offline persistence, report privacy and removed machines. It adds 50 integration requests. Existing suites, TypeScript and the production build also pass.
 
 The local preview includes clearly labeled synthetic Singha Banglen projects for 2024, 2025 and 2026, using K123456, K234567 and K345678. K123456 / material 000123 illustrates recorded replacement quantities 2, 0 and 2 over the three years. These are not actual customer maintenance records. The earlier local feature-tour project is preserved under Unassigned projects.
 
