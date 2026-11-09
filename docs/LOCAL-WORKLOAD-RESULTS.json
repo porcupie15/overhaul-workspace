@@ -1,0 +1,22 @@
+{
+  "environment": "Local Cloudflare workerd + D1/R2 emulators. D1 engine counters, not billed production usage.",
+  "scenario": "15 viewers, 2 projects × 1,000 parts, one minute of scheduled polling (old 5s; new 30s), unchanged project. Includes initial project loads. Requests dispatched without real-time gaps; caches remain warm.",
+  "before": {
+    "rowsRead": 377160,
+    "rowsWritten": 0,
+    "queries": 1380,
+    "p95ResponseMs": 32.17079999999987
+  },
+  "after": {
+    "rowsRead": 8431,
+    "rowsWritten": 0,
+    "queries": 250,
+    "p95ResponseMs": 23.738499999999476
+  },
+  "rowReadReductionPercent": 97.76460918443101,
+  "engineers": 10,
+  "concurrentChecklistSaves": 10,
+  "concurrentUploads": 10,
+  "uploadSuccessPercent": 100,
+  "productionKpis": "Not measured: account daily quota exhausted."
+}
