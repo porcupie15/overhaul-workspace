@@ -44,7 +44,7 @@ assert.equal((await call('projects','GET',undefined,customer)).json.projects.len
 assert.equal((await call('projects/'+id,'GET',undefined,customer)).status,404);
 let full=(await call('projects/'+id,'GET',undefined,lead)).json;assert.equal(full.parts.length,2);const first=full.parts[0];assert(!('due' in first));assert.equal(first.owner,'');
 assert.equal((await call(`projects/${id}/settings`,'PUT',{version:full.project.revision,customer_visible:true},lead)).status,200);
-let saved=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Done',replaced:1,note:'PRIVATE UPDATED NOTE',owner:'FORGED',modified_at:'1999-01-01',due:'2026-01-01'},a);assert.equal(saved.status,200,JSON.stringify(saved.json));
+let saved=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Done',replaced:1,replacement_reason:'Partial replacement / work pending',note:'PRIVATE UPDATED NOTE',owner:'FORGED',modified_at:'1999-01-01',due:'2026-01-01'},a);assert.equal(saved.status,200,JSON.stringify(saved.json));
 full=(await call('projects/'+id,'GET',undefined,lead)).json;assert.equal(full.parts[0].owner,a.name);assert.equal(full.parts[0].receipt,'Short');assert.equal(full.parts[0].modified_at.slice(0,4),String(new Date().getUTCFullYear()));assert(!('due' in full.parts[0]));
 const stale=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Blocked',replaced:10,note:'STALE'},b);assert.equal(stale.status,409);
 assert.equal((await call(`projects/${id}/parts/${first.id}`,'PUT',{version:2,status:'Done',replaced:2,note:'LATEST'},b)).status,200);
