@@ -1,4 +1,8 @@
--- Effective schema after migrations 0000 through 0010. Structure only; no data.
+-- Effective schema after migrations 0000 through 0011. Structure only; no data.
+
+CREATE VIEW issue_part_sources AS
+ SELECT id,project_id,data,'checklist' AS source_kind FROM parts
+ UNION ALL SELECT id,project_id,data,'catalogue' AS source_kind FROM parts_catalog c WHERE NOT EXISTS(SELECT 1 FROM parts p WHERE p.id=c.id);
 
 CREATE TABLE `admin_recovery` (
 	`code_hash` text PRIMARY KEY NOT NULL,
@@ -48,18 +52,9 @@ CREATE TABLE `file_cleanup` (
 
 CREATE TABLE import_backups (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL, machine TEXT NOT NULL, digest TEXT NOT NULL, object_key TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
 
-CREATE TABLE `issues` (
-	`id` text PRIMARY KEY NOT NULL,
-	`project_id` text NOT NULL,
-	`part_id` text NOT NULL,
-	`data` text NOT NULL,
-	`version` integer DEFAULT 1 NOT NULL,
-	`owner` text NOT NULL,
-	`modified_at` text NOT NULL,
-	`mutation` text NOT NULL,
-	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`part_id`) REFERENCES `parts`(`id`) ON UPDATE no action ON DELETE no action
-);
+CREATE TABLE "issues"(id TEXT PRIMARY KEY NOT NULL,project_id TEXT NOT NULL REFERENCES projects(id),part_id TEXT NOT NULL,checklist_part_id TEXT REFERENCES parts(id),catalog_part_id TEXT REFERENCES parts_catalog(id),data TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,owner TEXT NOT NULL,modified_at TEXT NOT NULL,mutation TEXT NOT NULL,
+ CHECK((checklist_part_id=part_id AND catalog_part_id IS NULL) OR (catalog_part_id=part_id AND checklist_part_id IS NULL)),
+ CHECK(checklist_part_id IS NOT NULL OR catalog_part_id IS NOT NULL));
 
 CREATE TABLE `notes` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -156,9 +151,11 @@ CREATE INDEX catalog_project_machine ON parts_catalog(project_id,machine,materia
 
 CREATE INDEX issues_pending_review ON issues(json_extract(data,'$.approval'),modified_at DESC);
 
-CREATE INDEX `issues_project` ON `issues` (`project_id`);
+CREATE INDEX issues_project ON issues(project_id);
 
 CREATE INDEX issues_project_modified ON issues(project_id,modified_at DESC);
+
+CREATE INDEX issues_project_part ON issues(project_id,part_id);
 
 CREATE INDEX `notes_project` ON `notes` (`project_id`);
 

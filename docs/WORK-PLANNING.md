@@ -35,13 +35,13 @@ Migration 0009 backfills catalogue records from existing checklist rows. Previou
 
 ## Verification and rollout
 
-- 92 API integration requests test site scope/revocation, empty-site deletion, task ownership, optimistic conflicts, weighted points, plan history, late completion, comment privacy, image permissions, unordered catalogue records, the three procurement statuses and full purge cleanup.
+- 108 API integration requests test site scope/revocation, empty-site deletion, task ownership, optimistic conflicts, weighted points, plan history, late completion, comment privacy, image permissions, unordered catalogue records, the three procurement statuses and full purge cleanup.
 - The workbook fixture now checks that unordered material rows remain in the catalogue while staying out of the checklist.
 - The local Cloudflare workerd/D1/R2 workload also creates ten engineer plans and records progress concurrently; their combined four-day tasks at 25% earn 10 of 40 points.
 - Existing API, access, offline, language, workbook and report suites pass, as do TypeScript and the production build. Browser verification covered both account types' site-first choices, navigation changes, the new work page, Meetings, unordered-part search, score/late bars and customer-status options.
 - The local database was exported before migration. The local preview contains clearly labeled synthetic tasks and recommendations, including an unordered demonstration part `099999`.
 
-Apply migrations **0009 and 0010** after 0007 and 0008 before publishing the matching Worker. Do not deploy this build against a database lacking any of these migrations. Review site-access preservation, internal/customer redaction, work photos and procurement changes in staging first. Migration 0010 rebuilds daily entry/photo tables to support task-specific notes, preserving IDs, metadata, visibility and file keys. It retains deleted tasks as soft-deleted records and adds achieved-score history. Rolling back the Worker should retain the new tables and R2 objects; do not drop customer or engineering records to revert the UI.
+Apply migrations **0009, 0010 and 0011** after 0007 and 0008 before publishing the matching Worker. Do not deploy this build against a database lacking any of these migrations. Review site-access preservation, internal/customer redaction, work photos and procurement changes in staging first. Migration 0010 rebuilds daily entry/photo tables to support task-specific notes, preserving IDs, metadata, visibility and file keys. It retains deleted tasks as soft-deleted records and adds achieved-score history. Rolling back the Worker should retain the new tables and R2 objects; do not drop customer or engineering records to revert the UI.
 
 ## Task deletion and dashboard
 
@@ -52,3 +52,11 @@ Team overview shows a machine task progress card for administrators, engineers a
 The photo upload now uses an explicit Add photos button in each machine/task row, including the All machines view. A saved daily entry is created automatically before the upload if needed. The native file picker opens directly from the button; no machine-selection prerequisite is hidden behind a disabled input.
 
 Existing downward progress corrections remain in the audit data; displayed actual progress uses the highest percentage achieved by the selected report date. New saves cannot fall below any prior achievement.
+
+## Catalogue search and issues
+
+Recommendation searches cover all authorized machines in the selected project; a task row does not silently filter the source catalogue to its task machine. The chosen part retains its source-machine label, while the recommendation belongs to the receiving task/machine. Machine restrictions, removed-machine filters and project access still apply.
+
+The Parts issues picker uses the same complete server catalogue, including rows without an order number. An issue may reference either a checklist part or a catalogue-only part. Migration 0011 preserves existing issues, adds separate foreign-key references for the two source types and retains the review/modified indexes. Catalogue-only issues participate in approval notifications, dashboard counts, private/shared photos and report issue history without adding a checklist row or changing replacement metrics. Related-part metadata returned to customers excludes source-file details and internal comments.
+
+Existing imports made before complete-catalogue indexing still require the original workbook to be indexed in Original imports once. Newly imported machine files index all material rows automatically. Search results remain bounded to 40; a partial material number or description narrows the complete catalogue before that limit is applied.
