@@ -16,6 +16,7 @@ globalThis.DOMParser=class{parseFromString(text){try{const n=node(JSON.parse(exe
 const read=(file,name)=>parseWorkbook(new File([fs.readFileSync('.sites-runtime/import-check/'+file)],name));
 const a=await read('inspection.xlsx','Start with inspection KB86003.xlsx');
 assert.equal(a.machine,'KB86003');assert.equal(a.included,1);assert.equal(a.skipped,1);assert.equal(a.parts[0].material,'000123');assert.equal(a.parts[0].order_no,'000456');assert.equal(a.parts[0].order_pos,'000010');assert.equal(a.parts[0].category,'082 Basic machine');
+assert.equal(a.catalog_parts.length,a.total);assert(a.catalog_parts.some(p=>!p.order_no),'Unordered rows must remain in the complete catalogue');
 const b=await read('service.xlsx','Service K129B89.xlsx');assert.equal(b.machine,'K129B89');assert.equal(b.parts.length,1);
 await assert.rejects(read('ambiguous.xlsx','Inspection K129B89.xlsx'),/multiple compatible/);
 await assert.rejects(read('unsupported.xlsx','Inspection K129B89.xlsx'),/no compatible/);

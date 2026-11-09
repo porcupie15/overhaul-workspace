@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import {DatabaseSync} from 'node:sqlite';
 import {handleApi} from '../lib/server.mjs';import {partData} from '../lib/domain.mjs';import {servicePeriod} from '../lib/site-api.mjs';import {enqueuePart} from '../lib/offline.mjs';import {buildFinalReport} from '../lib/report.mjs';
 // Rehearse the migration with populated tables, rather than only an empty schema.
-const existing=new DatabaseSync(':memory:');existing.exec('PRAGMA foreign_keys=ON');for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')&&!f.startsWith('0008')).sort())existing.exec(fs.readFileSync('drizzle/'+file,'utf8'));
+const existing=new DatabaseSync(':memory:');existing.exec('PRAGMA foreign_keys=ON');for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')&&f<'0008').sort())existing.exec(fs.readFileSync('drizzle/'+file,'utf8'));
 existing.exec("INSERT INTO projects(id,name,start_date,end_date,created_by,updated_by,updated_at) VALUES('old','Existing visit','2025-01-01','2025-01-20','admin','admin','2025-01-01')");
 existing.exec(fs.readFileSync('drizzle/0008_sites_history.sql','utf8'));assert.equal(existing.prepare("SELECT site_id FROM projects WHERE id='old'").get().site_id,'legacy');assert.deepEqual(existing.prepare('PRAGMA foreign_key_check').all(),[]);existing.close();
 const native=new DatabaseSync(':memory:');native.exec('PRAGMA foreign_keys=ON');for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())native.exec(fs.readFileSync('drizzle/'+file,'utf8'));

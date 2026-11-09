@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));process.chdir(root);mkdirSync('.sites-runtime',{recursive:true});
-for(const file of ['tests/sites-history.mjs','tests/performance-attachments.mjs','tests/api.mjs','tests/access.mjs','tests/offline.mjs','tests/thai.mjs','tests/report.mjs','tests/print-report.mjs','tools/test-import-portable.mjs']){
+for(const file of ['tests/work-planning.mjs','tests/sites-history.mjs','tests/performance-attachments.mjs','tests/api.mjs','tests/access.mjs','tests/offline.mjs','tests/thai.mjs','tests/report.mjs','tests/print-report.mjs','tools/test-import-portable.mjs']){
  const result=spawnSync(process.execPath,[file],{stdio:'inherit',cwd:root,env:process.env});if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);
 }
 console.log('All source handoff checks passed.');

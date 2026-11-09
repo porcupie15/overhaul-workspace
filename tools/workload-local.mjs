@@ -29,6 +29,11 @@ try{
  }));
  assert.equal((await call(`projects/${projectId}/dashboard-summary`,'GET',undefined,lead)).data.completedItems,10);
  assert.equal((await call(`projects/${projectId}/attachments`,'GET',undefined,lead)).data.attachments.length,10);
+ const taskIds=await Promise.all(engineers.map(async(who,i)=>(await call(`projects/${projectId}/work/tasks`,'POST',{machine:'SYNTHETIC-A',title:'Task '+i,start_date:'2026-11-01',planned_days:4},who)).data.id));
+ assert.equal(taskIds.length,10);
+ await Promise.all(taskIds.map((tid,i)=>call(`projects/${projectId}/work/tasks/${tid}/progress`,'POST',{version:1,progress:25,date:'2026-11-01'},engineers[i])));
+ const work=(await call(`projects/${projectId}/work?date=2026-11-01`,'GET',undefined,lead)).data;
+ assert.equal(work.score.earnedPoints,10);assert.equal(work.score.totalPoints,40);
  const report={environment:'Local Cloudflare workerd + D1/R2 emulators. D1 engine counters, not billed production usage.',scenario:'15 viewers, 2 projects × 1,000 parts, one minute of scheduled polling (old 5s; new 30s), unchanged project. Includes initial project loads. Requests dispatched without real-time gaps; caches remain warm.',before,after,rowReadReductionPercent:(1-after.rowsRead/before.rowsRead)*100,engineers:10,concurrentChecklistSaves:10,concurrentUploads:results.length,uploadSuccessPercent:results.length/10*100,productionKpis:'Not measured: account daily quota exhausted.'};
  assert(report.rowReadReductionPercent>90);fs.writeFileSync('.sites-runtime/local-cloudflare-workload.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{await mf.dispose();}
