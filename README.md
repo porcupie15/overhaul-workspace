@@ -1,6 +1,6 @@
 # Overhaul Workspace
 
-Editable source for the Krones service workspace. Release 2026.11.23.1 merges the verified Line6 UI, scoped guided workflow, reporting and Manpower Plan.
+Editable source for the Krones service workspace. Release 2026.11.23.2 merges the verified Line6 UI, scoped guided workflow, reporting and Manpower Plan.
 
 ## Runtime and data
 
@@ -56,3 +56,7 @@ Rolling back Worker code does not restore database rows or files. Schema changes
 ## Patch 2026.11.23.1
 
 Manpower roster authorization uses a bounded query count instead of a site lookup per engineer, avoiding the Worker subrequest ceiling for larger teams. Project, page and site navigation are represented in the URL so refresh restores the same screen with normal role/scope checks. A failed initial Manpower read offers retry instead of an indefinite loading message. Tests cover 92 restricted-site accounts and browser refresh for all three roles.
+
+## Patch 2026.11.23.2
+
+Thai UI uses self-hosted IBM Plex Sans Thai (400/500/600/700), with the upstream OFL license and source manifest under `public/fonts/ibm-plex-sans-thai`. Thai headings use normal letter spacing and additional line height for Thai marks. English typography is retained. Manpower, role workflow, dashboard, recovery and reporting copy have additional Thai translations; stored machine codes, engineer names and handover data remain unchanged. Browser checks cover all three roles, desktop/mobile, font loading, language switching and refresh persistence using synthetic preview data.

@@ -147,7 +147,7 @@ export default function ManpowerPlan({project,role,api,write,onWork,onSettings}:
               <label>Position<select aria-label="Position" required value={editor.position} onChange={e=>setEditor({...editor,position:e.target.value})}>
                 {plan.positions.map(pos=><option key={pos.code}>{pos.code}</option>)}</select></label>
               <label>Engineer username<select aria-label="Engineer username" required value={editor.account} onChange={e=>setEditor({...editor,account:e.target.value})}>
-                <option value="">Select engineer from Settings</option>{accounts.map(person=><option value={person.id} key={person.id}>{person.name} · {person.id}</option>)}</select></label></div>
+                <option value="">Select engineer from Settings</option>{accounts.map(person=><option data-no-translate value={person.id} key={person.id}>{person.name} · {person.id}</option>)}</select></label></div>
               {!accounts.length&&<div className="onsite-buttons"><p>No engineer accounts have access to this machine.</p><button type="button" className="text-button" onClick={onSettings}>Open engineer settings</button></div>}</>}
             <div className="manpower-period">
               <label>Start date<input type="date" required min={data.start} max={data.end} value={editor.startDate} onChange={e=>setEditor({...editor,startDate:e.target.value})}/></label>
@@ -198,7 +198,7 @@ export default function ManpowerPlan({project,role,api,write,onWork,onSettings}:
         <dl className="manpower-key" aria-label="Machine and engineer key">{machinePlans.map(group=><div className="manpower-key-row" key={group.id}
           style={{'--machine-color':group.color} as CSSProperties}>
           <dt><span className="manpower-swatch" aria-hidden="true"/><strong>{group.label} = {group.heading}</strong></dt>
-          <dd>{group.headcount} engineer{group.headcount===1?'':'s'}</dd>
+          <dd>{group.headcount} {group.headcount===1?'engineer':'engineers'}</dd>
           <dd className="manpower-key-positions">{group.positions.length?group.positions.map(({code})=>{
             const engineers=group.weekly.filter(entry=>entry.position===code);
             return <span key={code}><strong>{code}:</strong> {engineers.length?engineers.map(entry=>engineerName(entry.name)+(engineers.length>1?
@@ -208,7 +208,7 @@ export default function ManpowerPlan({project,role,api,write,onWork,onSettings}:
       </section>
       {!!plan.handovers.length&&<section className="panel manpower-list"><h2>Handovers</h2>
         {plan.handovers.map(({out,incoming})=><div className="manpower-record" key={out.id+incoming.id}>
-          <div><strong>{incoming.position} · Day {incoming.start-plan.first+1} · {short(incoming.start)}</strong><span>{out.name} → {incoming.name}</span></div>
+          <div><strong>{incoming.position} · Day {incoming.start-plan.first+1} · {short(incoming.start)}</strong><span data-no-translate>{out.name} → {incoming.name}</span></div>
           <div className="onsite-buttons"><button className="button secondary small" onClick={()=>{setPage(Math.floor((incoming.start-monday(plan.first))/7));periodRef.current?.scrollIntoView({block:'start'});}}>Go to handover date</button>
             <button className="button secondary small" onClick={()=>onWork(machine)}>Review machine work</button></div></div>)}</section>}
       <section className="panel manpower-summary"><h2>{lead?'Staffing summary':'Work summary'}</h2>
