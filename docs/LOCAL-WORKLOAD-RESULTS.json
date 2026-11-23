@@ -1,0 +1,28 @@
+{
+  "environment": "Local Cloudflare workerd + D1/R2 emulators. D1 engine counters, not billed production usage.",
+  "scenario": "15 viewers with identical Administration permissions, 2 projects × 1,000 parts, one minute of scheduled polling (old 5s; new 30s), unchanged project. Includes initial project loads. New UI requests the dashboard view and refreshes the project list/notifications initially rather than every poll. Each phase starts with a cold cache, requests then dispatch without real-time gaps and caches remain warm.",
+  "before": {
+    "rowsRead": 377130,
+    "rowsWritten": 0,
+    "queries": 1380,
+    "p95ResponseMs": 51.26879999999983
+  },
+  "after": {
+    "rowsRead": 279,
+    "rowsWritten": 0,
+    "queries": 161,
+    "p95ResponseMs": 23.483899999999267
+  },
+  "afterLegacyRequests": {
+    "rowsRead": 1440,
+    "rowsWritten": 0,
+    "queries": 252,
+    "p95ResponseMs": 37.806800000000294
+  },
+  "rowReadReductionPercent": 99.92602020523427,
+  "engineers": 10,
+  "concurrentChecklistSaves": 10,
+  "concurrentUploads": 10,
+  "uploadSuccessPercent": 100,
+  "productionKpis": "Not measured: optimized release has not been deployed to production."
+}

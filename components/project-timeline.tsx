@@ -1,0 +1,41 @@
+'use client';
+import {TaskProgressChart,TaskSchedule} from './task-comparison';
+import WorkEditorDialog from './work-editor-dialog';
+import {useEffect,useRef,useState} from 'react';
+import {Plus,Pencil,Trash2,Activity,ArrowRight,ArrowDown} from 'lucide-react';
+import {confirmDelete} from '../lib/confirm-delete.mjs';
+import {machineLabel} from '../lib/machine-label.mjs';
+type Item=Record<string,any>;
+export default function ProjectTimeline({project,session,api,issues,openIssues,openMachine,machineTypes=[]}:any){
+ const [data,setData]=useState<Item|null>(null),[note,setNote]=useState<Item|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [eventFilter,setEventFilter]=useState<'all'|'task'|'comment'>('all');
+ const issuesSection=useRef<HTMLElement>(null),recommendationsSection=useRef<HTMLElement>(null);
+ function jump(section:HTMLElement|null){
+  section?.focus({preventScroll:true});
+  section?.scrollIntoView({block:'start'});
+ }
+ const lead=session.role==='team_lead',customer=session.role==='customer';
+ async function load(){setData(await api(`projects/${project.id}/timeline`));}
+ useEffect(()=>{let live=true;api(`projects/${project.id}/timeline`).then((r:Item)=>{if(live)setData(r);}).catch((e:Error)=>{if(live)setError(e.message);});return()=>{live=false;};},[project.id,project.revision]);
+ async function action(fn:()=>Promise<any>){setError('');setBusy(true);try{await fn();}catch(e:any){setError(e.message);}finally{setBusy(false);}}
+ async function remove(item:Item){if(!await confirmDelete('Delete this timeline comment? Its earlier states remain in verified historical reports.'))return;await action(async()=>{await api(`projects/${project.id}/timeline/notes/${item.id}`,{method:'DELETE',body:JSON.stringify({version:item.version})});if(note?.id===item.id)setNote(null);await load();});}
+ const events=data?[...data.tasks.map((t:Item)=>({...t,kind:'task',at_time:t.start_date+'T00:00'})),...data.notes.map((n:Item)=>({...n,kind:'comment'}))].sort((a:Item,b:Item)=>a.at_time.localeCompare(b.at_time)||a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id)):[];
+ const visibleEvents=events.filter(event=>eventFilter==='all'||event.kind===eventFilter);
+ return <section className="project-timeline"><div className="heading"><div><span className="eyebrow">PROJECT TIMELINE</span><h1>Timeline</h1><p>Tasks from every authorized machine, with dated project comments.</p></div>{lead&&<button className="button primary" onClick={()=>{setError('');setNote({at_time:project.start_date+'T09:00',comment:'',customer_visible:true});}}><Plus size={17}/>Add timeline comment</button>}</div>
+ <div className="timeline-tools">
+  <div className="segment-control" role="group" aria-label="Timeline events">
+   {(['all','task','comment'] as const).map((value,index)=><button key={value} type="button" aria-pressed={eventFilter===value} onClick={()=>setEventFilter(value)}>{['All','Tasks','Comments'][index]}</button>)}
+  </div>
+  <div className="timeline-jumps">
+   <button type="button" className="button secondary small" disabled={!data} onClick={()=>jump(issuesSection.current)}><ArrowDown size={15}/>Jump to parts issues</button>
+   <button type="button" className="button secondary small" disabled={!data} onClick={()=>jump(recommendationsSection.current)}><ArrowDown size={15}/>Jump to recommendations</button>
+  </div>
+ </div>
+ {error&&!note&&<div className="alert error" role="alert">{error}</div>}
+ {note&&<WorkEditorDialog key={note.id||'new'} title={note.id?'Edit timeline comment':'Add timeline comment'} error={error} busy={busy} onCancel={()=>{setNote(null);setError('');}}><form key={note.id||'new'} className="panel timeline-editor" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget),payload={...note,at_time:String(fields.get('at_time')||''),comment:String(fields.get('comment')||''),customer_visible:fields.has('customer_visible')};void action(async()=>{await api(`projects/${project.id}/timeline/notes${note.id?'/'+note.id:''}`,{method:note.id?'PUT':'POST',body:JSON.stringify(payload)});setNote(null);await load();});}}><label>Timeline date and time<input required name="at_time" type="datetime-local" min={project.start_date+'T00:00'} max={project.end_date+'T23:59'} defaultValue={note.at_time}/></label><label>Timeline comment<textarea name="comment" required maxLength={4000} rows={3} placeholder="SKU, ramp up, production or a project milestone" defaultValue={note.comment}/></label><label className="check"><input name="customer_visible" type="checkbox" defaultChecked={!!note.customer_visible}/>Visible to customers</label><div className="form-footer"><button type="button" className="text-button" disabled={busy} onClick={()=>{setNote(null);setError('');}}>Cancel</button><span>{note.id&&<button type="button" className="button danger" disabled={busy} onClick={()=>void remove(note)}>Delete timeline comment</button>}</span><button className="button primary" disabled={busy}>Save timeline comment</button></div></form></WorkEditorDialog>}
+ {!data?<p role="status">Loading timeline…</p>:<><ol className="timeline-events" aria-label="Chronological project events">{visibleEvents.map((e:Item)=><li className={'timeline-event '+e.kind} key={e.kind+e.id}><time>{e.kind==='task'?'Plan '+e.start_date:e.at_time.slice(0,10)+' · '+e.at_time.slice(11)}</time><article className="panel">{e.kind==='task'?<><div className="panel-title"><div><span className="mono">{machineLabel(e.machine,machineTypes)}</span><h3 data-no-translate>{e.title}</h3></div></div><TaskSchedule task={e as any}/><TaskProgressChart task={e as any}/><button className="text-button" onClick={()=>openMachine(e.machine)}>Open machine tasks <ArrowRight size={14}/></button></>:<><div className="panel-title"><strong>{e.customer_visible?'Project comment':'Internal project comment'}</strong>{lead&&<div className="timeline-comment-actions"><button className="icon-button" disabled={busy} aria-label="Edit timeline comment" onClick={()=>{setError('');setNote(e);}}><Pencil size={16}/></button><button className="icon-button task-delete" disabled={busy} aria-label="Delete timeline comment" onClick={()=>void remove(e)}><Trash2 size={16}/></button></div>}</div><p className="timeline-comment" data-no-translate>{e.comment}</p></>}</article></li>)}</ol>{!visibleEvents.length&&<div className="panel work-empty"><Activity size={25}/><p>No events in this view.</p></div>}
+ <section ref={issuesSection} tabIndex={-1} aria-label="Project parts issues" className="panel timeline-issues"><div className="panel-title"><h2>Project parts issues · {issues.length}</h2><button className="button secondary small" onClick={openIssues}>Open parts issues</button></div>{issues.map((i:Item)=><button className="timeline-issue-row" key={i.id} onClick={openIssues}><div><strong>{i.part?.machine&&machineLabel(i.part.machine,machineTypes)} · {i.part?.material} · {i.type}</strong><p>{customer?(i.customer_summary||'No customer update published yet.'):i.details}</p></div><span>{i.severity} · {i.status}</span><ArrowRight size={16}/></button>)}{!issues.length&&<p className="subtle">No parts issues reported.</p>}</section>
+ <section ref={recommendationsSection} tabIndex={-1} aria-label="Project parts recommendations" className="panel timeline-recommendations"><h2>All project parts recommendations</h2>{data.recommendations.map((r:Item)=><article className="timeline-recommendation" key={r.id}><div><strong className="mono">{r.material} · {machineLabel(r.machine,machineTypes)}</strong><h3 data-no-translate>{r.designation}</h3><p data-no-translate>{r.reason}</p><small>Recommended quantity: {r.quantity}</small></div><span className="badge">{r.status}</span><button className="text-button" onClick={()=>openMachine(r.machine)}>Open machine tasks <ArrowRight size={14}/></button></article>)}{!data.recommendations.length&&<p className="subtle">No recommended parts yet.</p>}{data.nextAfter!==null&&<button className="button secondary" disabled={busy} onClick={()=>void action(async()=>{const page=await api(`projects/${project.id}/timeline/recommendations?after=${data.nextAfter}`);setData({...data,recommendations:[...data.recommendations,...page.recommendations],nextAfter:page.nextAfter});})}>Load more recommendations</button>}</section>
+ </>}
+ </section>;
+}

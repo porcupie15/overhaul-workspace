@@ -20,4 +20,20 @@ assert(evidenceCandidates(data).length<=6);
 const payload=new Map();let destination='';launchPrintReport(report,{sessionStorage:{setItem:(k,v)=>payload.set(k,v)},location:{replace:v=>destination=v}});assert.equal(destination,'/overhaul-report.html');assert.equal(payload.get('overhaul-print-report'),report.html);
 const reportDocument={documentElement:{innerHTML:''},getElementById(){return{addEventListener(){}}}};
 vm.runInNewContext(fs.readFileSync('public/overhaul-report.js','utf8'),{sessionStorage:{getItem:k=>payload.get(k),removeItem:k=>payload.delete(k)},document:reportDocument});assert.equal(reportDocument.documentElement.innerHTML,report.html);assert.equal(payload.size,0,'The report payload must be consumed and cleared');
+const reportMeta={mode:'range',start:'2026-10-01',end:'2026-10-20',asOf:'2026-10-20T16:59:59Z',historyStarted:'2026-10-01T01:00:00Z'};
+const groupedParts=[{...part,note:'Shared seal comment',note_customer_visible:true},
+ {...part,id:'p3',material:'000124',designation:'Drive belt',category:'Drive',status:'In progress',note:'Shared drive comment',note_customer_visible:true},
+ {...part,id:'p4',machine:'DEMO-B',status:'Not started',note:'Other machine comment',note_customer_visible:true}];
+const recommendations=[{machine:'DEMO-A',source_machine:'SOURCE-ONLY',material:'000123',designation:'Seal',quantity:1,reason:'Hold spare',status:'Requested'},
+ {machine:'DEMO-A',source_machine:'SOURCE-ONLY',material:'000124',designation:'Drive belt',quantity:2,reason:'Low stock',status:'Ordered'}];
+const grouped=buildPrintReport({...data,parts:groupedParts,recommendations,reportMeta},opts).html;
+const attention=grouped.split('<h2>Parts needing attention</h2>')[1].split('</section>')[0];
+assert.equal(attention.match(/<h3 class="report-machine">DEMO-A<\/h3>/g).length,1);
+assert(attention.indexOf('Blocked')<attention.indexOf('In progress')&&attention.indexOf('In progress')<attention.indexOf('DEMO-B'));
+const comments=grouped.split('<h2>Shared work comments</h2>')[1].split('</section>')[0];
+assert.equal(comments.match(/<h3 class="report-machine">DEMO-A<\/h3>/g).length,1);
+assert(comments.includes('Synthetic seal')&&comments.includes('001 Test')&&comments.includes('Shared seal comment'));
+const spares=grouped.split('<h2>Spare parts recommendations</h2>')[1].split('</section>')[0];
+assert.equal(spares.match(/DEMO-A/g).length,1);
+assert(!spares.includes('SOURCE-ONLY')&&spares.includes('Drive belt'));
 console.log('PASS: print report privacy, machine scope, zero quantities, leading zeros, escaping, Bangkok timestamps, draft/final labelling and print action.');

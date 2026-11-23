@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {call,requests} from './workspace-fixture.mjs';
+const passwords={team_lead:'staff-lead-2026',engineer:'staff-eng-2026',customer:'staff-customer-2026'};await call('setup',{method:'POST',body:{setup_token:'qa-fixture-only',passwords}});
+const login=(role,name)=>call('login',{method:'POST',body:{role,name,password:passwords[role]}});const lead=await login('team_lead','admin');
+const part={machine:'K990000',category:'Staffing',material:'000123',designation:'Test seal',quantity:2,recommended:2,ordered:2,order_no:'TEST',order_pos:'000010'};
+const make=()=>call('projects',{method:'POST',session:lead,status:201,body:{name:'Synthetic staffing',start:'2026-11-01',end:'2026-11-30',parts:[part,{...part,machine:'K990001'}]}});
+const p=await make(),second=await make(),path='projects/'+p.id+'/manpower';
+for(const name of ['Staff A','Staff B'])await call('engineers',{method:'POST',session:lead,status:201,body:{name,all_projects:false,projects:[p.id],all_machines:false,machines:[part.machine]}});
+const a=await login('engineer','Staff A'),b=await login('engineer','Staff B'),customer=await login('customer','Staff customer');
+const get=who=>call(path,{session:who});const save=async(body,session=lead,status=200)=>call(path,{method:'POST',session,status,body:{revision:(await get(lead)).revision,...body}});
+await call('projects/'+second.id+'/manpower',{session:a,status:404});await call('projects/'+p.id+'/settings',{method:'PUT',session:lead,body:{version:1,customer_visible:true}});await call(path,{session:customer,status:403});
+assert.equal((await get(lead)).machines.length,2);assert.deepEqual((await get(a)).machines,[part.machine]);assert.equal((await get(a)).roster.length,0);
+const pos=await save({action:'position',machine:part.machine,prefix:'FU'});assert.equal(pos.position,'FU1');
+await save({action:'position',machine:part.machine,prefix:'FU'},a,403);
+const assignment=await save({action:'assign',machine:part.machine,position:'FU1',account:'staff a',plan:{startDate:'2026-11-01',endDate:'2026-11-04'},note:'Assignment A'});
+assert.equal((await get(a)).assignments[0].id,assignment.id);assert.equal((await get(b)).assignments.length,0);
+await save({action:'actual',id:assignment.id,actual:{startDate:'2026-11-01',endDate:'2026-11-03'}},b,404);
+await save({action:'actual',id:assignment.id,actual:{startDate:'2026-11-01',endDate:'2026-11-03'},note:'Actual owned interval'},a);
+assert.equal((await get(a)).assignments[0].actualNote,'Actual owned interval');
+await call(path,{method:'POST',session:lead,status:409,body:{revision:0,action:'position',machine:part.machine,prefix:'ET'}});
+await save({action:'assign',machine:part.machine,position:'FU1',account:'staff b',plan:{startDate:'2026-11-02',endDate:'2026-11-04'}},lead,409);
+await save({action:'require',machine:part.machine,required:2,plan:{startDate:'2026-11-01',endDate:'2026-11-05'}});
+assert.equal((await get(lead)).requirements[0].required,2);
+await call('projects/'+p.id+'/lifecycle',{method:'PUT',session:lead,body:{version:(await call('projects/'+p.id+'/revision',{session:lead})).revision,status:'Finished'}});
+await save({action:'position',machine:part.machine,prefix:'ET'},lead,409);
+console.log('PASS Manpower on HTTPS for random project IDs: role/project/machine scopes, own actual dates, no coworker edits, stale saves, overlap, targets and finished lock. '+requests+' calls.');
+

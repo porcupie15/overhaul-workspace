@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {handleApi} from '../lib/server.mjs';
+import {handleApi,passwordHash} from '../lib/server.mjs';
 import {receipt,summary} from '../lib/domain.mjs';
 const native=new DatabaseSync(':memory:');native.exec('PRAGMA foreign_keys=ON;');
 for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())native.exec(fs.readFileSync('drizzle/'+file,'utf8'));
@@ -10,13 +10,13 @@ const db={prepare:sql=>new Statement(sql),batch:async stmts=>{native.exec('BEGIN
 let failDelete=false;const objects=new Map();const bucket={async put(key,bytes,options){objects.set(key,{bytes:new Uint8Array(bytes),httpMetadata:options.httpMetadata});},async get(key){const o=objects.get(key);return o?{...o,body:o.bytes}:null;},async delete(key){if(failDelete)throw Error('Synthetic cleanup failure');objects.delete(key);}};
 const env={DB:db,BUCKET:bucket,BOOTSTRAP_TOKEN:'synthetic-test-setup-key-only'};
 const origin='https://overhaul.test';let count=0;
-async function call(path,method='GET',value,who,extra={}){const headers={'content-type':'application/json','origin':origin,'cf-connecting-ip':'192.0.2.1',...(who?{cookie:who.cookie,'x-csrf-token':who.csrf}:{}),...extra};const req=new Request(origin+'/api/'+path,{method,headers,...(value===undefined?{}:{body:JSON.stringify(value)})});const response=await handleApi(req,env,path.split('/'));const json=await response.json();count++;return {status:response.status,json,cookie:response.headers.get('set-cookie')?.split(';')[0]};}
+async function call(path,method='GET',value,who,extra={}){const headers={'content-type':'application/json','origin':origin,'cf-connecting-ip':'192.0.2.1',...(who?{cookie:who.cookie,'x-csrf-token':who.csrf}:{}),...extra};const req=new Request(origin+'/api/'+path,{method,headers,...(value===undefined?{}:{body:JSON.stringify(value)})});const response=await handleApi(req,env,path.split('?')[0].split('/'));const json=await response.json();count++;return {status:response.status,json,cookie:response.headers.get('set-cookie')?.split(';')[0]};}
 const pass={team_lead:'1234',engineer:'2345',customer:'3456'};
 assert.equal((await call('projects')).status,401);
 assert.equal((await call('setup','POST',{setup_token:'wrong',passwords:pass})).status,403);
 assert.equal((await call('setup','POST',{setup_token:env.BOOTSTRAP_TOKEN,passwords:pass})).status,200);
 assert.equal((await call('setup','POST',{setup_token:env.BOOTSTRAP_TOKEN,passwords:pass})).status,409);
-for(const row of native.prepare('SELECT password FROM role_credentials').all())assert(!Object.values(pass).some(p=>row.password.includes(p)));
+for(const row of native.prepare('SELECT role,password FROM role_credentials').all()){const stored=JSON.parse(row.password);assert.equal(stored.iterations,100000);assert.match(stored.hash,/^[0-9a-f]{64}$/);assert.notEqual(stored.hash,pass[row.role]);assert.equal((await passwordHash(pass[row.role],stored.salt)).hash,stored.hash);}
 async function login(role,name){const r=await call('login','POST',{name,password:pass[role]});assert.equal(r.status,200,JSON.stringify(r.json));return {...r.json,cookie:r.cookie};}
 assert.equal((await call('login','POST',{name:'Not admin',password:pass.team_lead})).status,401);
 const lead=await login('team_lead','admin');
@@ -44,7 +44,7 @@ assert.equal((await call('projects','GET',undefined,customer)).json.projects.len
 assert.equal((await call('projects/'+id,'GET',undefined,customer)).status,404);
 let full=(await call('projects/'+id,'GET',undefined,lead)).json;assert.equal(full.parts.length,2);const first=full.parts[0];assert(!('due' in first));assert.equal(first.owner,'');
 assert.equal((await call(`projects/${id}/settings`,'PUT',{version:full.project.revision,customer_visible:true},lead)).status,200);
-let saved=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Done',replaced:1,note:'PRIVATE UPDATED NOTE',owner:'FORGED',modified_at:'1999-01-01',due:'2026-01-01'},a);assert.equal(saved.status,200,JSON.stringify(saved.json));
+let saved=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Done',replaced:1,replacement_reason:'Partial replacement / work pending',note:'PRIVATE UPDATED NOTE',owner:'FORGED',modified_at:'1999-01-01',due:'2026-01-01'},a);assert.equal(saved.status,200,JSON.stringify(saved.json));
 full=(await call('projects/'+id,'GET',undefined,lead)).json;assert.equal(full.parts[0].owner,a.name);assert.equal(full.parts[0].receipt,'Short');assert.equal(full.parts[0].modified_at.slice(0,4),String(new Date().getUTCFullYear()));assert(!('due' in full.parts[0]));
 const stale=await call(`projects/${id}/parts/${first.id}`,'PUT',{version:1,status:'Blocked',replaced:10,note:'STALE'},b);assert.equal(stale.status,409);
 assert.equal((await call(`projects/${id}/parts/${first.id}`,'PUT',{version:2,status:'Done',replaced:2,note:'LATEST'},b)).status,200);
@@ -207,8 +207,16 @@ assert.equal((await call(`projects/${id}/issues/${photoIssue.id}/image`,'PUT',{v
 assert.equal((await getPhoto(id,'issues',photoIssue.id,ca)).status,200,'Photo sharing is independent of unpublished comment');
 const latestIssue=(await call('projects/'+id,'GET',undefined,ca)).json.issues.find(i=>i.id===photoIssue.id);assert.equal(latestIssue.customer_summary,'');assert.equal(latestIssue.image_count,1);
 await call('presence','POST',{project_id:id,machine:part.machine},lead);await call('presence','POST',{project_id:id},ca);await call('presence','POST',{project_id:visit.json.id},cb);
+// A user can be online on the Sites page before selecting a project.
+assert.equal((await call('presence','POST',{},a)).status,200);
 const pr=(await call('presence','POST',{},lead)).json;assert(pr.team_leads>=1);assert(pr.customers.some(c=>c.company==='Synthetic Company A'));assert(!JSON.stringify(pr).includes('csrf'));assert(!JSON.stringify(pr).includes('token'));
 const cp=(await call('presence','POST',{project_id:id},ca)).json;assert(cp.customers.every(c=>c.company!=='Synthetic Company B'));
+const ep=(await call('presence','POST',{},a)).json;
+assert(pr.counts.team_leads>=1&&pr.counts.engineers>=1&&pr.counts.customers>=2);
+assert.deepEqual(cp.counts,pr.counts,'Customer count includes active sessions outside the visible roster');
+assert.deepEqual(ep.counts,pr.counts,'Engineer count includes active sessions on the Sites page');
+assert(!cp.engineers.some(e=>e.name===a.name),'An engineer without a selected project is counted without exposing their name to customers');
+assert(!JSON.stringify(cp).includes(cb.name),'Customer presence does not disclose another company visitor');
 const companies=(await call('companies','GET',undefined,lead)).json;assert(!JSON.stringify(companies).includes('A123'));assert(!JSON.stringify(companies).includes('salt'));const companyB=companies.companies.find(c=>c.name==='Synthetic Company B');
 assert.equal((await call('companies','PUT',{id:companyB.id,active:false},lead)).status,200);assert.equal((await call('me','GET',undefined,cb)).status,401);
 assert.equal((await call('companies','DELETE',{id:companyB.id,confirm:companyB.name},lead)).status,200);
@@ -306,3 +314,30 @@ retryView=(await call('projects/'+retryProject.json.id,'GET',undefined,recovered
 assert.equal((await call(`projects/${retryProject.json.id}/parts/${retryPart.id}`,'PUT',{...queuedBody,client_mutation:crypto.randomUUID()},recoveredLead)).status,409);
 assert(reset.json.account_id);
 console.log(`PASS: ${count} API requests; role boundaries, private fields, owner/date stamping, quantity checks, optimistic conflicts, password rotation, rate limits and recovery.`);
+
+// Compare five independently specified values per issue in a synthetic report.
+const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const reportFixture=[
+ {machine:'K111111',material:'001111',status:'Open',owner:'Fixture coordinator A',action:'Check local stock'},
+ {machine:'K222222',material:'002222',status:'Investigating',owner:'Fixture coordinator B',action:'Review incoming item'},
+ {machine:'K333333',material:'003333',status:'Resolved',owner:'Fixture coordinator C',action:'File evidence'}
+];
+const fixture=await call('projects','POST',{name:'SYNTHETIC QFD REPORT',start:today,end:today,
+ parts:reportFixture.map(row=>({...part,machine:row.machine,material:row.material}))},recoveredLead);
+assert.equal(fixture.status,201);
+const fixturePath='projects/'+fixture.json.id;
+const fixtureParts=(await call(fixturePath,'GET',undefined,recoveredLead)).json.parts;
+for(const row of reportFixture){
+ const source=fixtureParts.find(p=>p.machine===row.machine);
+ const saved=await call(fixturePath+'/issues','POST',{part_id:source.id,type:'Damaged',severity:'Medium',status:row.status,
+  details:'Synthetic controlled record',severity_reason:'Fixture impact only',resolution:'Synthetic action recorded',
+  follow_up:{owner:row.owner,action:row.action,due:today}},recoveredLead);
+ assert.equal(saved.status,200,JSON.stringify(saved.json));
+}
+const fixtureDaily=await call(fixturePath+'/report?mode=daily&start='+today,'GET',undefined,recoveredLead);
+assert.equal(fixtureDaily.status,200);
+assert.deepEqual(fixtureDaily.json.issues.sort((a,b)=>a.machine.localeCompare(b.machine)).map(row=>
+ [row.machine,row.part.material,row.status,row.follow_up.owner,[row.follow_up.action,row.follow_up.due]]),
+ reportFixture.map(row=>[row.machine,row.material,row.status,row.owner,[row.action,today]]));
+console.log('PASS QFD cutoff report: 15/15 source values for three synthetic issues.');
+

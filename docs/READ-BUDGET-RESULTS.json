@@ -1,0 +1,214 @@
+{
+  "environment": "Local workerd/D1 emulator. D1 engine counters. Not billed production usage.",
+  "simulatedMinutes": 480,
+  "scenario": "Accelerated concurrent request trace, 15 viewers, 5 projects × 4,000 ordered parts, 41,000 catalogue records total (25,000 in active project), 50 issues, 10 tasks and progress records, one save/minute, presence + revisions every 30s, dashboards after saves, checklist pages every 10min, catalogue searches every 5min, all viewers refresh portfolio every 2min. Cache cleared each simulated minute. Fixture/migration/import cost excluded.",
+  "caveats": [
+    "Requests dispatched without real-time gaps; not an 8-hour soak or internet-latency test.",
+    "Single local isolate with forced per-minute cache eviction; global/cold-isolate behavior may cost more.",
+    "No exports or photo uploads in this trace; imports/index backfill consume additional write quota.",
+    "Short 1–2 character searches retain literal semantics and can scan the selected project; repeated searches are cached."
+  ],
+  "requests": 42096,
+  "rowsRead": 2268271,
+  "rowsWritten": 35062,
+  "queries": 212496,
+  "p95ResponseMs": 361.67010000004666,
+  "readBudgetPercent": 45.36542,
+  "writeBudgetPercent": 35.062,
+  "routes": {
+    "PUT parts": {
+      "requests": 480,
+      "rowsRead": 7178,
+      "rowsWritten": 6262,
+      "queries": 3360,
+      "maxRead": 15,
+      "averageRead": 14.95
+    },
+    "GET dashboard": {
+      "requests": 7200,
+      "rowsRead": 624629,
+      "rowsWritten": 0,
+      "queries": 32640,
+      "maxRead": 512,
+      "averageRead": 86.75
+    },
+    "GET revision": {
+      "requests": 14400,
+      "rowsRead": 56640,
+      "rowsWritten": 0,
+      "queries": 42240,
+      "maxRead": 4,
+      "averageRead": 3.93
+    },
+    "POST presence": {
+      "requests": 14400,
+      "rowsRead": 991680,
+      "rowsWritten": 28800,
+      "queries": 113280,
+      "maxRead": 69,
+      "averageRead": 68.87
+    },
+    "GET checklist": {
+      "requests": 720,
+      "rowsRead": 255192,
+      "rowsWritten": 0,
+      "queries": 4992,
+      "maxRead": 355,
+      "averageRead": 354.43
+    },
+    "GET catalog": {
+      "requests": 1056,
+      "rowsRead": 230928,
+      "rowsWritten": 0,
+      "queries": 3264,
+      "maxRead": 4604,
+      "averageRead": 218.68
+    },
+    "GET projects": {
+      "requests": 3600,
+      "rowsRead": 101544,
+      "rowsWritten": 0,
+      "queries": 12240,
+      "maxRead": 160,
+      "averageRead": 28.21
+    },
+    "GET notifications": {
+      "requests": 240,
+      "rowsRead": 480,
+      "rowsWritten": 0,
+      "queries": 480,
+      "maxRead": 2,
+      "averageRead": 2
+    }
+  },
+  "coldSearchProbes": [
+    {
+      "page": "catalog",
+      "query": "990024999",
+      "rowsRead": 6,
+      "results": 1
+    },
+    {
+      "page": "catalog",
+      "query": "bearing seal",
+      "rowsRead": 125,
+      "results": 40
+    },
+    {
+      "page": "catalog",
+      "query": "zz",
+      "rowsRead": 50004,
+      "results": 0
+    },
+    {
+      "page": "catalog",
+      "query": "9",
+      "rowsRead": 463,
+      "results": 40
+    },
+    {
+      "page": "parts",
+      "query": "000003999",
+      "rowsRead": 6,
+      "results": 1
+    },
+    {
+      "page": "parts",
+      "query": "ordinary seal",
+      "rowsRead": 155,
+      "results": 50
+    }
+  ],
+  "topQueries": [
+    {
+      "sql": "SELECT s.role,s.name,s.project_id,s.machine,s.company,s.company_id,s.company_version,s.role_version,c.version AS current_version FROM sessions s JOIN role_credentials c ON c.role=s.role WHERE s.last_seen>? AND s.expires_at>?",
+      "queries": 14400,
+      "rowsRead": 432000,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT * FROM engineer_users WHERE username IN (SELECT value FROM json_each(?)) AND active=1",
+      "queries": 14400,
+      "rowsRead": 432000,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT id,project_id,data,'checklist' AS source_kind FROM parts INDEXED BY sqlite_autoindex_parts_1 WHERE id IN (SELECT value FROM json_each(?)) AND project_id=?",
+      "queries": 2160,
+      "rowsRead": 324000,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT parts_catalog.rowid AS page_key,id,machine,material,designation,category,data FROM parts_catalog INDEXED BY catalog_project_page WHERE parts_catalog.rowid>? AND project_id=? AND machine NOT IN (SELECT value FROM json_each(?)) AND (INSTR(LOWER(material),LOWER(?))>0 OR INSTR(LOWER(designation),LOWER(?))>0 OR INSTR(LOWER(machine),LOWER(?))>0 OR INSTR(LOWER(category),LOWER(?))>0 OR INSTR(LOWER(data),LOWER(?))>0) ORDER BY parts_catalog.rowid LIMIT 41",
+      "queries": 48,
+      "rowsRead": 220800,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT * FROM issues WHERE project_id=? ORDER BY modified_at DESC",
+      "queries": 2160,
+      "rowsRead": 108000,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT DISTINCT machine,category FROM part_totals parts WHERE project_id=? AND n>0 AND machine NOT IN (SELECT value FROM json_each(?))",
+      "queries": 2160,
+      "rowsRead": 105084,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT machine,status,receipt,SUM(n) AS n FROM part_totals WHERE project_id=? AND machine NOT IN (SELECT value FROM json_each(?)) GROUP BY machine,status,receipt",
+      "queries": 1440,
+      "rowsRead": 104526,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT s.*,c.version AS current_version FROM sessions s JOIN role_credentials c ON c.role=s.role WHERE s.token=?",
+      "queries": 42096,
+      "rowsRead": 84192,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT parts.rowid AS page_key,parts.* FROM parts WHERE project_id=? AND parts.rowid>? AND json_extract(parts.data,'$.machine') NOT IN (SELECT value FROM json_each(?)) ORDER BY parts.rowid LIMIT ?",
+      "queries": 720,
+      "rowsRead": 73440,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT DISTINCT machine FROM part_totals parts WHERE project_id=? AND n>0 AND machine NOT IN (SELECT value FROM json_each(?))",
+      "queries": 1680,
+      "rowsRead": 58824,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT * FROM projects WHERE id=? AND deleted_at IS NULL",
+      "queries": 51696,
+      "rowsRead": 51696,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT * FROM audit WHERE project_id=? ORDER BY created_at DESC LIMIT 100",
+      "queries": 480,
+      "rowsRead": 46919,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT id,site_id FROM projects WHERE id IN (SELECT value FROM json_each(?))",
+      "queries": 14400,
+      "rowsRead": 43200,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT t.machine,t.planned_days,COALESCE((SELECT MAX(pr.progress) FROM task_progress pr WHERE pr.task_id=t.id AND pr.report_date<=?),0) AS progress FROM work_tasks t WHERE t.project_id=? AND (t.deleted_at IS NULL OR substr(t.deleted_at,1,10)>?)",
+      "queries": 1440,
+      "rowsRead": 41760,
+      "rowsWritten": 0
+    },
+    {
+      "sql": "SELECT * FROM engineer_users WHERE username=? AND active=1",
+      "queries": 28320,
+      "rowsRead": 28320,
+      "rowsWritten": 0
+    }
+  ]
+}

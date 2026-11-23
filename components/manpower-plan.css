@@ -1,0 +1,46 @@
+.manpower-workspace{display:grid;gap:18px;color:#142c4d;max-width:1450px;margin:auto}
+.manpower-workspace h2,.manpower-workspace p{margin:0}
+.manpower-workspace h2{font-size:19px}
+.manpower-workspace p,.manpower-record small,.manpower-empty{color:#526781}
+.manpower-workspace label{display:grid;gap:4px;font-size:12px;font-weight:650}
+.manpower-workspace input,.manpower-workspace select,.manpower-workspace textarea{font:inherit;border:1px solid #c4d3e7;background:#fff;color:#162d4a;border-radius:7px;padding:8px;min-width:0}
+.manpower-coverage,.manpower-list,.manpower-editor{display:grid;gap:10px;min-width:0}
+.manpower-coverage header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.manpower-scroll{overflow:auto;max-width:100%}
+.manpower-scroll table{width:100%;table-layout:fixed;min-width:555px;border-collapse:separate;border-spacing:0;font-size:12px}
+.manpower-scroll th,.manpower-scroll td{text-align:center;height:34px;padding:5px 4px;border:solid #dce5f2;border-width:0 1px 1px 0;white-space:nowrap}
+.manpower-scroll th:first-child{border-left:1px solid #dce5f2}
+.manpower-scroll thead tr:first-child th{border-top:1px solid #dce5f2}
+.manpower-scroll th{background:#f2f6fc;color:#183a65;font-weight:650}
+.manpower-scroll thead th:first-child{position:sticky;left:0;width:92px;z-index:1}
+.manpower-scroll thead th:nth-child(2){width:65px}
+.manpower-scroll .manpower-machine-name{position:sticky;left:0;z-index:1;background:var(--machine-color)}
+.manpower-scroll tbody+tbody th,.manpower-scroll tbody+tbody td{border-top:1px solid #bacade}
+.manpower-scroll small{display:block;font-weight:500}
+.manpower-covered{background:var(--machine-color)}
+.manpower-unassigned{background:#fff}
+.manpower-outside{background:#f0f3f7}
+.manpower-dot{display:inline-block;width:3px;height:3px;border-radius:50%;background:#7b8aa1;vertical-align:middle}
+.manpower-editor form{display:grid;gap:12px}
+.manpower-editor textarea{min-height:55px;resize:vertical}
+.manpower-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.manpower-record{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #e0e9f3;padding:10px 0;flex-wrap:wrap}
+.manpower-record>div:first-child{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.manpower-machine,.manpower-target{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap}
+.manpower-machine select{min-width:178px}
+.manpower-day{display:block;width:100%;height:33px;border:0;background:transparent;font:inherit}
+.manpower-day:hover{box-shadow:inset 0 0 0 2px #8daacb}
+.manpower-day:focus-visible{outline:2px solid #315dac;outline-offset:-2px}
+.manpower-coverage td:has(.manpower-day){padding:0}
+.manpower-key{margin:2px 0 0;font-size:12px;line-height:1.5;color:#49617d}
+.manpower-key-row{display:grid;grid-template-columns:minmax(150px,215px) 90px minmax(0,1fr);gap:4px 10px;align-items:start;padding:4px 0}
+.manpower-key-row dt{display:flex;align-items:baseline;gap:6px;color:#19375a}
+.manpower-key-row dd{margin:0}
+.manpower-key-positions{display:flex;flex-wrap:wrap;gap:3px 14px}
+.manpower-swatch{display:inline-block;flex:0 0 9px;height:9px;background:var(--machine-color)}
+.manpower-summary{display:grid;gap:10px}
+@media(max-width:640px){
+ .manpower-key-row{grid-template-columns:minmax(0,1fr) 78px;gap:0 7px;padding:5px 0}
+ .manpower-key-positions{grid-column:1/-1;padding-left:15px}
+}
+@media(max-width:480px){.manpower-period{grid-template-columns:minmax(0,1fr)}}

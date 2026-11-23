@@ -51,3 +51,6 @@ yarn-error.log*
 /deployment/wrangler.deploy.json
 *.git.bundle
 !next-env.d.ts
+
+# Isolated release-preview artifacts
+/.wrangler-release-preview/
