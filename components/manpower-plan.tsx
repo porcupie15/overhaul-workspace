@@ -127,7 +127,7 @@ export default function ManpowerPlan({project,role,api,write,onWork,onSettings}:
       {lead&&data&&<button className="button secondary" onClick={download}>Export project CSV</button>}</header>
     {!editor&&error&&<p className="alert error" role="alert">{error}</p>}
     {notice&&<p className="alert success" role="status">{notice}</p>}
-    {!data?<p>Loading manpower plan…</p>:!plan?<p>Add a machine to plan staffing.</p>:<>
+    {!data?(error?<button className="button secondary" onClick={()=>{setError('');void refresh().catch(e=>setError(e.message));}}>Try again</button>:<p>Loading manpower plan…</p>):!plan?<p>Add a machine to plan staffing.</p>:<>
       <div className="panel manpower-machine">
         <label>Machine<select aria-label="Machine" value={machine} disabled={busy} onChange={e=>changeMachine(e.target.value)}>
           {data.machines.map(m=><option key={m} value={m}>{data.types[m]?data.types[m]+' · ':''}{m}</option>)}</select></label>

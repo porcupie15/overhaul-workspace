@@ -1,6 +1,6 @@
 # Overhaul Workspace
 
-Editable source for the Krones service workspace. Release 2026.11.23 merges the verified Line6 UI, scoped guided workflow, reporting and Manpower Plan.
+Editable source for the Krones service workspace. Release 2026.11.23.1 merges the verified Line6 UI, scoped guided workflow, reporting and Manpower Plan.
 
 ## Runtime and data
 
@@ -52,3 +52,7 @@ Set `PYTHON` to an installed interpreter if `python` is unavailable. Tests use i
 Build first, then prepare a release using `node tools/package-turso-production.mjs <unique-release-name>`. Review its generated config: `DATABASE_PROVIDER=turso`, no D1 bindings, existing R2 bucket and `keep_vars=true`. Deploy only the prepared Turso release. Keep the prior Cloudflare version and code commit as rollback references. Secret values are neither exported nor stored in this repository.
 
 Rolling back Worker code does not restore database rows or files. Schema changes in this release are additive. Local fixtures and historical prepared D1 bundles are never a production deployment target. See the release record in the owner's workspace for prior/current Cloudflare IDs and validation evidence.
+
+## Patch 2026.11.23.1
+
+Manpower roster authorization uses a bounded query count instead of a site lookup per engineer, avoiding the Worker subrequest ceiling for larger teams. Project, page and site navigation are represented in the URL so refresh restores the same screen with normal role/scope checks. A failed initial Manpower read offers retry instead of an indefinite loading message. Tests cover 92 restricted-site accounts and browser refresh for all three roles.
