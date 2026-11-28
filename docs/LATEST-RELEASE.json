@@ -1,0 +1,22 @@
+{
+  "application_version": "2026.11.28.2",
+  "website": "https://overhaul-team-k.gspd-fluk13.workers.dev/",
+  "metadata_endpoint": "https://overhaul-team-k.gspd-fluk13.workers.dev/api/meta",
+  "cloudflare_version_id": "8948ddf8-e344-4a7c-af48-b15ea5d12d71",
+  "database_provider": "turso",
+  "production_d1_binding": false,
+  "artifact_tree_sha256": "a9ef90a14ccee32d5fd32416c9180fa581f79c391e0fbb1ba3ff7751e9f16414",
+  "artifact_file_count": 88,
+  "worker_sha256": "954abf332616ff6d87c8cb151e96274f27a10c926a493c747f50aacdc8d56636",
+  "verification_date": "2026-11-28",
+  "source_sync": "All 88 shipped application module/asset hashes match the retained release artifact. The generated local server/wrangler.json is excluded from publication.",
+  "validation": [
+    "node tools/test.mjs",
+    "TypeScript noEmit",
+    "live metadata HTTP 200; schemaReady true; X-Database-Provider turso"
+  ],
+  "boundaries": [
+    "No operational data or production secrets are stored in Git.",
+    "Company UAT, Microsoft hosting, SQL Server/Azure SQL and Entra ID remain unverified."
+  ]
+}

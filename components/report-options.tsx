@@ -86,7 +86,7 @@ export default function ReportOptions({project,api,busy,submit,canShareCustomer,
  {mode==='range'&&info&&historicalMin<=info.today&&<CalendarRangeSelect start={start} end={end} min={historicalMin} max={info.today}
   onApply={(from,to)=>{setStart(from);setEnd(to);setPdf(null);setShareError('');}}/>}
  {daily?<p className="subtle">Includes every task and all recorded conversation and photos from project start through the selected date. Each task shows its latest progress through that date.</p>:<>
-  <div className="alert warning"><strong>Verified historical state</strong><p>Historical reports use the saved state at the end of the selected day in Bangkok time. Conversation and daily photos are limited to the selected day or date range.</p>{first&&<p>Verified history starts: <b>{first}</b>. Earlier states cannot be reconstructed. A range starting earlier has only partial activity history.</p>}</div>
+  {(mode==='day'||mode==='range')&&<div className="alert warning"><strong>Verified historical state</strong><p>Historical reports use the saved state at the end of the selected day in Bangkok time. Conversation and daily photos are limited to the selected day or date range.</p>{first&&<p>Verified history starts: <b>{first}</b>. Earlier states cannot be reconstructed. A range starting earlier has only partial activity history.</p>}</div>}
   <p className="subtle">Customer reports include only information currently shared with that customer. The Excel archive includes service dates, machines, parts and issues for future investigation.</p>
  </>}
  {daily&&dailyMax<project.start_date&&<p role="status">Daily reports are available from the project start date.</p>}

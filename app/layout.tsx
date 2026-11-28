@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./workspace.css";
 import "./thai-fonts.css";
+import "./theme-preview.css";
+import "./components-refinement.css";
 import LanguageControl from '../components/language-control';
 
 export const metadata: Metadata = {

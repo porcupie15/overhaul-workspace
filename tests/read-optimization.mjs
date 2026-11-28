@@ -61,8 +61,8 @@ assert.deepEqual(salesChecklist.parts.map(part=>part.machine),['KB80B24']);
 assert.deepEqual(salesChecklist.options.map(option=>option.machine),['KB80B24']);
 assert.equal(salesChecklist.dashboard.completionPercentage,100);
 assert.equal((await call(salesPath+'/parts?search=99998765',lead)).data.parts.length,0);
-assert.equal((await call(salesPath,lead)).data.parts.length,2);
-assert.equal((await call(salesPath+'/catalog?search=99998765',lead)).data.parts[0].machine,'DL');
+assert.equal((await call(salesPath,lead)).data.parts.length,1,'Full project view excludes the DL auxiliary record');
+assert.equal((await call(salesPath+'/catalog?search=99998765',lead)).data.parts.length,0,'DL is a delivery-list record, not an operational machine');
 // Global file store: role isolation, service-year filtering and bounded pagination.
 for(let i=0;i<102;i++)native.prepare('INSERT INTO import_backups(id,project_id,name,machine,digest,object_key,size,created_at) VALUES(?,?,?,?,?,?,?,?)').run('file-'+i,id,'machine-'+i+'.xlsx','K123456','hash'+i,'imports/'+i,100,time);
 let store=await call('machine-files',lead);assert.equal(store.status,200);assert.equal(store.data.files.length,100);assert.equal(store.data.nextOffset,100);assert(store.data.files.every(f=>f.year==='2026'&&f.project_id===id));

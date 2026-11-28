@@ -68,9 +68,9 @@ const revision=async()=> (await call(project+'/revision',{session:lead})).revisi
 const mutate=async(session,action,extra={},status=200)=>call(project+'/onsite',{method:'POST',session,status,body:{revision:await revision(),partId:part.id,action,due_date:date,...extra}});
 const version=async()=> (await call(partPath,{session:lead})).part.version;
 const closeout=async status=>call(project+'/lifecycle',{method:'PUT',session:lead,status,body:{version:await revision(),status:'Finished'}});
-assert.equal((await call(project,{session:lead})).project.workflow_enabled,0);
+assert.equal((await call(project,{session:lead})).project.workflow_enabled,1);
 const beforeRead=sqlite.prepare('SELECT total_changes() AS n').get().n;
-assert.equal((await state(lead)).enabled,false);
+assert.equal((await state(lead)).enabled,true);
 assert.equal(sqlite.prepare('SELECT total_changes() AS n').get().n,beforeRead,'GET onsite is read only');
 await call(project+'/onsite',{method:'POST',session:engineer,status:403,body:{revision:await revision(),action:'enable'}});
 await call(project+'/onsite',{method:'POST',session:customer,status:403,body:{revision:await revision(),action:'enable'}});
@@ -187,6 +187,16 @@ const secondRevision=async()=> (await call(secondPath+'/revision',{session:lead}
 const secondMutation=async(session,action,extra={},status=200)=>call(secondPath+'/onsite',{method:'POST',session,status,body:{revision:await secondRevision(),partId:secondPart.id,action,due_date:date,...extra}});
 await call(secondPath+'/settings',{method:'PUT',session:lead,body:{version:await secondRevision(),customer_visible:true}});
 // Optional display labels must never become authority. Both accounts intentionally share one label.
+const roster=(await call(secondPath+'/onsite?assigneesFor='+secondPart.id,{session:engineer})).assignees;
+assert(!roster.some(user=>user.id===engineer.name.toLowerCase()),'Engineer recipient list excludes own account');
+const beforeSelfHandoff=await secondRevision();
+await secondMutation(engineer,'handoff',{owner:engineer.name.toUpperCase(),note:'Self transfer must be rejected'},400);
+const compatibilityName=engineer.name.replace(/[A-Za-z]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0));
+await secondMutation(engineer,'handoff',{owner:compatibilityName,note:'Unicode-normalized self transfer must also be rejected'},400);
+assert.equal(await secondRevision(),beforeSelfHandoff,'Rejected self-handover does not change project revision');
+await secondMutation(customer,'handoff',{owner:incoming.name,note:'Customer cannot send a handover'},403);
+await secondMutation(lead,'handoff',{owner:engineer.name,note:'Lead may route work to an actual engineer'});
+await secondMutation(engineer,'accept');
 sqlite.exec('ALTER TABLE engineer_users ADD COLUMN display_name TEXT');
 sqlite.prepare('UPDATE engineer_users SET display_name=?').run('Duplicate engineer label');
 await secondMutation(engineer,'handoff',{owner:incoming.name,note:'Verify seal after shift'});
@@ -273,19 +283,23 @@ await call(project+'/report?mode=latest',{session:customer,status:404});
 console.log('PASS A-D source-byte roundtrip, private/shared/revoked contextual PDF, exact task plan/actual, saved internal notes, machine-scope revocation and visit isolation.');
 
 const legacy=await call('projects',{method:'POST',session:lead,status:201,body:{name:'Synthetic legacy closeout policy',start:previousDate,end:date,parts:[partInput]}});
-await call('projects/'+legacy.id+'/lifecycle',{method:'PUT',session:lead,body:{version:1,status:'Finished'}});
-await call('projects/'+legacy.id+'/onsite',{method:'POST',session:lead,status:409,body:{revision:2,action:'enable'}});
-await call('projects/'+legacy.id+'/settings',{method:'PUT',session:lead,status:409,body:{version:2,workflow_enabled:true}});
-await call('projects/'+legacy.id+'/lifecycle',{method:'PUT',session:lead,body:{version:2,status:'Active'}});
-await call('projects/'+legacy.id+'/settings',{method:'PUT',session:lead,body:{version:3,workflow_enabled:true}});
+const legacyPath='projects/'+legacy.id;
+const legacyRevision=async()=> (await call(legacyPath+'/revision',{session:lead})).revision;
+assert.equal((await call(legacyPath,{session:lead})).project.workflow_enabled,1);
+await call(legacyPath+'/lifecycle',{method:'PUT',session:lead,status:409,body:{version:await legacyRevision(),status:'Finished'}});
+await call(legacyPath+'/lifecycle',{method:'PUT',session:lead,body:{version:await legacyRevision(),status:'Finished',override:{password:passwords.team_lead,reason:'Synthetic exception to verify finished projects cannot bypass workflow safeguards.'}}});
+await call(legacyPath+'/onsite',{method:'POST',session:lead,status:409,body:{revision:await legacyRevision(),action:'enable'}});
+await call(legacyPath+'/settings',{method:'PUT',session:lead,status:409,body:{version:await legacyRevision(),workflow_enabled:true}});
+await call(legacyPath+'/lifecycle',{method:'PUT',session:lead,body:{version:await legacyRevision(),status:'Active'}});
+await call(legacyPath+'/settings',{method:'PUT',session:lead,body:{version:await legacyRevision(),workflow_enabled:true}});
 assert.equal((await call('projects/'+legacy.id,{session:lead})).project.workflow_enabled,1);
-await call('projects/'+legacy.id+'/lifecycle',{method:'PUT',session:lead,status:409,body:{version:4,status:'Finished'}});
+await call(legacyPath+'/lifecycle',{method:'PUT',session:lead,status:409,body:{version:await legacyRevision(),status:'Finished'}});
 const enabledNew=await call('projects',{method:'POST',session:lead,status:201,body:{name:'Synthetic new guided project',start:previousDate,end:date,workflow_enabled:true,parts:[partInput]}});
 assert.equal((await call('projects/'+enabledNew.id,{session:lead})).project.workflow_enabled,1);
 const emptyId=crypto.randomUUID();
 sqlite.prepare("INSERT INTO projects(id,name,start_date,end_date,status,customer_visible,revision,created_by,updated_by,updated_at,site_id,workflow_enabled) VALUES(?,?,?,?,'Active',0,1,?,?,?,'legacy',1)").run(emptyId,'Synthetic empty project',previousDate,date,'admin','admin',new Date().toISOString());
 await call('projects/'+emptyId+'/lifecycle',{method:'PUT',session:lead,status:409,body:{version:1,status:'Finished'}});
-console.log('PASS explicit guided-workflow opt-in, unchanged omitted legacy policy, no finished-project enable bypass, new-project flag and empty-project closeout rejection.');
+console.log('PASS mandatory guided workflow when omitted, no finished-project enable bypass, new-project flag and empty-project closeout rejection.');
 console.log('Independent synthetic in-memory handler run: '+requests+' calls. Browser and field usability are separate.');
 
 // Traceability is a coverage index, never a replacement for original stakeholder acceptance.

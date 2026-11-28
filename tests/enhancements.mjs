@@ -95,7 +95,14 @@ const excel=buildArchiveReport(past,{origin});const sheets=new Map(excel.sheets.
 const customerExcel=buildArchiveReport(hist,{customer:true,origin});assert(!JSON.stringify(customerExcel).includes('PRIVATE'));assert(!JSON.stringify(customerExcel).includes('owner_key'));
 const print=buildPrintReport(past,{origin});assert(print.html.includes('Saved state as of:'));assert(print.html.includes('historical state'));assert(print.html.includes('Task plans and actual progress'));assert(print.html.includes('FU'));
 assert(!buildPrintReport(hist,{customer:true,origin}).html.includes('PRIVATE'));
-full=await ok('projects/'+pid,admin);await ok('projects/'+pid+'/lifecycle',admin,'PUT',{version:full.project.revision,status:'Finished'});
+full=await ok('projects/'+pid,admin);
+await ok('projects/'+pid+'/lifecycle',admin,'PUT',{version:full.project.revision,status:'Finished'},409);
+// Keep the restored open issue for archive tests; close through the supported audited exception.
+const closeReason='Synthetic history fixture: retain restored open issue while verifying finished-project archive and report behavior.';
+const close=await ok('projects/'+pid+'/lifecycle',admin,'PUT',{version:full.project.revision,status:'Finished',override:{password:'test-admin',reason:closeReason}});
+const closeHistory=(await ok('projects/'+pid+'/closeout-overrides',admin)).overrides;
+assert.equal(closeHistory[0].id,close.overrideId);assert.equal(closeHistory[0].reason,closeReason);
+assert.deepEqual(closeHistory[0].snapshot.pending.map(item=>item.id),[p.id]);
 await ok('projects/'+pid+'/machine-types',admin,'PUT',{machine:part.machine,type_id:type.id,version:1});
 issue=(await ok('projects/'+pid,admin)).issues[0];await ok(`projects/${pid}/issues/${iid}`,admin,'DELETE',{version:issue.version});
 assert.deepEqual(native.prepare('PRAGMA foreign_key_check').all(),[]);

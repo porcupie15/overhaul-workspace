@@ -70,6 +70,8 @@ const open=await call(openWindow,admin);
 assert.equal(open.data.projects.find(p=>p.id==='overdue').overdue_tasks,1);
 assert.equal(open.data.projects.find(p=>p.id==='soon').delivery,'due_soon');
 const life='projects/soon/lifecycle';
+// Normal closeout now requires an accounted-for checklist, even in a portfolio fixture.
+native.prepare("INSERT INTO parts(id,project_id,data,version,owner,modified_at,mutation) VALUES('soon-part','soon',?,1,'admin',?,'soon-part')").run(JSON.stringify({machine:'K123456',material:'0001',designation:'Seal',category:'Seal',quantity:1,recommended:1,ordered:1,replaced:1,status:'Done',order_no:'781',order_pos:'0010'}),now+'T00:00:00Z');
 assert.equal((await call(life,admin,'PUT',{status:'Finished',version:1})).status,200);
 assert.equal((await call(life,admin,'PUT',{status:'Finished',version:2})).status,200);
 assert.equal(native.prepare("SELECT count(*) n FROM audit WHERE project_id='soon' AND action='Project Finished'").get().n,1);

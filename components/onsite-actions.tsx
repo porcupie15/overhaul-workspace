@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {thaiText} from '../lib/thai.mjs';
+import SearchField from './ui/search-field';
 
 type Row = {
   id:string; machine:string; material:string; designation:string; orderPos:string;
@@ -12,15 +13,16 @@ type Row = {
 type Result = {enabled:boolean; rows:Row[]; machines:string[]; total:number; pageSize:number; page:number; revision:number;
   numbers:{total:number;completed:number;pending:number;carryover:number;externalIssues:number}};
 const labels:Record<string,string> = {
-  record:'Record work',triage:'Triage blocker',assigned:'Resolve assigned work','issue-review':'Review issue',
-  'issue-revise':'Revise issue',verify:'Verify replacement',delivery:'Await delivery',resume:'Confirm delivered parts',
-  handoff:'Accept shift handover',complete:'Verified record',carryover:'Approved carryover',shared:'Shared update'
+  record:'Record work',triage:'Review blocker',assigned:'Resolve assigned work','issue-review':'Review issue',
+  'issue-revise':'Revise issue',verify:'Review replacement entry',delivery:'Await delivery',resume:'Confirm delivered parts',
+  handoff:'Accept shift handover',complete:'Work recorded',carryover:'Approved carryover',shared:'Shared update'
 };
+const actionLabels:Record<string,string>={handoff:'Send shift handover',assign:'Assign internal follow-up',request:'Share delivery request',carryover:'Approve carryover'};
 
 export default function OnsiteActions({project,role,account,api,write,openPart,openIssue,openIssues,openApprovals,openChecklist,openProgress,finish,report,queued,renderEdit,savePart,getDraft,onDraftChange,initialMachine=''}:{
   project:{id:string;revision:number;status:string}; role:string; account:string; api:(path:string)=>Promise<any>;
   write:(path:string,method:string,value:any)=>Promise<any>; openPart:(row:Row)=>void; openIssue:(id:string)=>void;
-  openIssues:()=>void; openApprovals:()=>void; openChecklist:()=>void; openProgress:()=>void; onDraftChange:(dirty:boolean)=>void; finish:(revision:number)=>Promise<void>; report:()=>void; queued:number;
+  openIssues:()=>void; openApprovals:()=>void; openChecklist:()=>void; openProgress:()=>void; onDraftChange:(dirty:boolean)=>void; finish:(revision:number,override?:{password:string;reason:string})=>Promise<void>; report:()=>void; queued:number;
   renderEdit:(part:any,busy:boolean,next:boolean,submit:(value:any,advance:boolean)=>void,dirty:()=>void,leave:(action:()=>void)=>void)=>ReactNode;
   savePart:(part:any,value:any)=>Promise<void>; getDraft:(part:string)=>any; initialMachine?:string
 }) {
@@ -29,6 +31,10 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
   const [data,setData]=useState<Result|null>(null),[selected,setSelected]=useState(''),[refresh,setRefresh]=useState(0);
   const [action,setAction]=useState(''),[owner,setOwner]=useState(''),[note,setNote]=useState(''),[quantity,setQuantity]=useState('1'),[permitted,setPermitted]=useState(false);
   const [dueDate,setDueDate]=useState('');
+  const [assignees,setAssignees]=useState<{id:string;name:string}[]>([]),[assigneePart,setAssigneePart]=useState('');
+  const [assigneeLoading,setAssigneeLoading]=useState(false),[assigneeError,setAssigneeError]=useState(''),[assigneeRetry,setAssigneeRetry]=useState(0);
+  const [overrideReason,setOverrideReason]=useState(''),[overridePassword,setOverridePassword]=useState('');
+  useEffect(()=>{setOverrideReason('');setOverridePassword('');},[project.id]);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [editing,setEditing]=useState(false),[editor,setEditor]=useState<{id:string;part:any}|null>(null);
   const [editorError,setEditorError]=useState(''),[mobileDetail,setMobileDetail]=useState(false);
@@ -45,6 +51,18 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
   const activePage=data?.page??page;
   const position=data&&row ? activePage*data.pageSize+rowIndex+1 : 0;
   const canMoveNext=!!data&&position<data.total;
+  useEffect(()=>{
+    if(!action||!row||customer)return;
+    let live=true;
+    const id=row.id;
+    setAssignees([]);setAssigneePart('');setAssigneeError('');setAssigneeLoading(true);
+    api(path+'?'+new URLSearchParams({assigneesFor:id})).then(result=>{
+      if(!live)return;
+      setAssignees(result.assignees);setAssigneePart(id);
+    }).catch(()=>{if(live)setAssigneeError('Could not load engineers. Try again.');})
+      .finally(()=>{if(live)setAssigneeLoading(false);});
+    return()=>{live=false;};
+  },[path,row?.id,!!action,customer,assigneeRetry,project.revision]);
   useEffect(()=>{
     let live=true;
     const timer=setTimeout(()=>{
@@ -166,6 +184,8 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
   const available = data?.enabled && row && project.status==='Active';
   const handover=project.status==='Finished';
   const canRoute=!!available&&!customer&&(!row.verified||row.critical)&&(lead||row.canHandoff);
+  const assigneeReady=!!row&&assigneePart===row.id&&!assigneeLoading&&!assigneeError;
+  const today=new Date(Date.now()+7*60*60*1000).toISOString().slice(0,10);
   const assignedToEngineer = !!row && row.assignedToMe;
   function showSelected(){
     setMobileDetail(true);
@@ -210,34 +230,9 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
       <div className="onsite-buttons">{customer&&<button className="button primary small" onClick={()=>leave(report)}>{handover?'View handover report':'Open daily progress report'}</button>}
       <button className="button secondary small" onClick={()=>setRefresh(v=>v+1)}>Refresh actions</button></div></header>
     {data&&!data.enabled&&<div className="panel onsite-guide"><h2>Guided workflow is not enabled</h2><p>Once enabled, the workflow cannot be disabled. Resolve open work or approve permitted carryover before finishing the project.</p>{lead?<button className="button primary" disabled={busy||project.status!=='Active'} onClick={()=>void runTask(()=>write(path,'POST',{action:'enable',revision:data.revision}))}>Enable guided workflow</button>:<p>Ask the team lead to enable guided workflow for this project.</p>}</div>}
-    <details className="panel onsite-guide">
-      <summary>{customer?'How to use project updates':lead?'Team lead work guide':'Engineer work guide'}</summary>
-      <div className="onsite-guide-content">
-        {nextAction&&row
-          ?<div className="onsite-guide-task">
-            <div>
-              <p className="onsite-guide-item"><strong>Next action for this part</strong> <span data-no-translate>{row.material} · {row.machine}</span></p>
-              <p>{nextInstruction}</p>
-              {recipient&&<p><strong>Next recipient</strong> <span>{recipient}</span></p>}
-              <p><strong>Responsible now</strong> <span data-no-translate={!['Engineer','Team Lead','Customer','Service team'].includes(row.next)||undefined}>{row.next}</span></p>
-            </div>
-            <button type="button" className="button primary small onsite-guide-next" disabled={busy||navigating} onClick={nextAction.open}>{nextAction.label}</button>
-          </div>
-          :<p>{!data?(error?'Refresh the action queue to try again.':'Loading the action queue…'):!row?(customer?'No requests match this view. Open the report to check progress.':'No tasks match this view. Clear a filter or open the checklist.'):row.next?'The selected part is waiting for the person shown in its details.':'This part has no pending action.'}</p>}
-        <ol>
-          {customer?<><li>Open the report to see progress through its cutoff date.</li><li>Use My requests to find delivery requests that need a response.</li><li>Record deliveries when requested. The engineer records the installation result.</li></>:
-          lead?<><li>Check My actions for blocked work or results that need verification.</li><li>Open Issue approvals to request more information or approve an issue. Publishing a customer summary is a separate choice.</li><li>Check the report before sharing it with the customer.</li></>:
-          <><li>Choose My actions and open a part assigned to you or your engineering team.</li><li>Record the installation result. If work is blocked, report an issue for the team lead.</li><li>When you receive a shift handover, open the part and accept it.</li></>}
-        </ol>
-        <div className="onsite-buttons">
-          {customer?<><button type="button" className="button secondary small" onClick={()=>leave(openProgress)}>Open customer overview</button><button type="button" className="button secondary small" onClick={()=>leave(report)}>{handover?'View handover report':'Open daily progress report'}</button></>:
-          lead?<><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openApprovals)}>Open issue approvals</button><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(report)}>Review project report</button></>:
-          <><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openChecklist)}>Open replacement checklist</button><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openIssues)}>Open parts issues</button></>}
-        </div>
-      </div>
-    </details>
 
-    <details className="panel onsite-guide"><summary>Work and handover steps (CF-01 / CF-02)</summary><div className="onsite-guide-content"><section><h2>CF-01 · Record work and resolve blockers</h2><ol start={1}><li>Engineer: confirm the machine and order position, then save actual work.</li><li>Engineer: decide whether the work is complete.</li><li>Team Lead: review the saved installation result and any variance.</li><li>Engineer: decide whether work can continue safely under the service procedure.</li><li>Engineer: record the blocker and link its source part.</li><li>Team Lead: review the issue, impact and supporting information.</li><li>Team Lead: decide whether customer delivery is needed or assign internal follow-up.</li><li>Team Lead: publish the reviewed delivery request separately from internal approval.</li><li>Customer: record the delivered quantity; this does not confirm installation.</li><li>Engineer: check the delivered parts and resume work, then record the installation result.</li></ol></section><section><h2>CF-02 · Handover, closeout and reporting</h2><ol start={11}><li>Engineer: review unfinished work when changing shift or preparing closeout.</li><li>Team: decide whether the shift or responsible engineer must change.</li><li>Engineer: send instructions; the named recipient reviews and accepts the handover.</li><li>Team Lead: review open parts, linked issues, pending device saves and handovers.</li><li>Team Lead: decide whether the visit is ready to close.</li><li>Responsible person: resolve each rejected item or record permitted carryover.</li><li>Team Lead: confirm the project rules and finish the visit after the checks pass.</li><li>Team Lead: check the report cutoff, shared text and photos before sharing the report.</li><li>Customer: open the final report and review the final status and permitted carryover.</li></ol></section><p>These steps support the service procedure. Project rules and acceptance still require the responsible team to confirm them.</p></div></details>
+
+
     {error&&<div className="alert error" role="alert">{error}</div>}
     {notice&&<div className="alert" role="status">{notice}</div>}
     {!!queued&&<p className="alert warning">{queued} checklist save(s) pending on this account. Sync before closeout.</p>}
@@ -254,14 +249,17 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
         {!customer&&<option value="complete">Accounted for</option>}</select></label>
       <label>Machine<select aria-label="Machine" value={machine} onChange={e=>changeScope(()=>setMachine(e.target.value))}>
         <option value="">All machines</option>{data?.machines.map(machine=><option key={machine}>{machine}</option>)}</select></label>
-      <label>Search parts<input value={query} placeholder="Material, description, order no. or position…" onChange={e=>changeScope(()=>setQuery(e.target.value))}/></label>
+      <SearchField className="action-search" label="Search parts" placeholder="Material, description, order no. or position…" visibleLabel value={query} onValueChange={value=>changeScope(()=>setQuery(value))}/>
     </div>
     {!data?<p>{error?'Refresh the action queue to try again.':'Loading the action queue…'}</p>:<div className="onsite-board" data-mobile-detail={mobileDetail&&!!row}>
       <div className="panel onsite-queue"><div className="onsite-queue-head"><strong>{data.total.toLocaleString()} matching records</strong></div>
         <div className="onsite-queue-body" ref={queueBody}>
         {data.rows.length?data.rows.map(item=><button type="button" key={item.id} disabled={busy||navigating} aria-pressed={row?.id===item.id} onClick={()=>openDetail(item.id)}>
           <span><strong>{item.designation}</strong><small>{item.machine} · {item.material} · Pos. {item.orderPos||'—'}</small></span>
-          <span className="onsite-pill">{labels[item.state]}</span></button>):<p>{customer?'No customer actions in this view.':'No records match these filters.'}</p>}
+          <span className="onsite-queue-state"><span className="onsite-pill">{labels[item.state]}</span>
+            {item.critical&&<small className="onsite-urgency">Critical issue</small>}
+            {item.due&&<small className={item.due<today&&!['complete','carryover'].includes(item.state)?'onsite-urgency':''}><span>{item.due<today&&!['complete','carryover'].includes(item.state)?'Overdue':'Due'}</span> <time dateTime={item.due}>{item.due}</time></small>}
+          </span></button>):<p>{customer?'No customer actions in this view.':'No records match these filters.'}</p>}
         </div>
         {data.total>data.pageSize&&<div className="onsite-pager"><button className="button secondary small" disabled={busy||!activePage} onClick={()=>{if(canNavigate())goPage(activePage-1);}}>Previous page</button>
           <span>Page {activePage+1} of {Math.ceil(data.total/data.pageSize)}</span><button className="button secondary small" disabled={busy||(activePage+1)*data.pageSize>=data.total} onClick={()=>{if(canNavigate())goPage(activePage+1);}}>Next page</button></div>}
@@ -279,6 +277,11 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
         </nav>
         <span>{row.machine} / {row.material}</span><h2>{row.designation}</h2>
         <p><span>{labels[row.state]}</span>{row.next&&<> · <strong>Responsible now</strong> <span data-no-translate={!['Engineer','Team Lead','Customer','Service team'].includes(row.next)||undefined}>{row.next}</span></>}{row.critical&&<> · <span>Critical issue open</span></>}</p>
+        <div className="onsite-current-action" aria-live="polite">
+          <div><strong>Next action</strong><p>{navigating?'Loading the action queue…':nextAction?nextInstruction:row.next?'The selected part is waiting for the person shown in its details.':'This part has no pending action.'}</p>
+            {recipient&&<small><strong>Next recipient</strong> <span>{recipient}</span></small>}</div>
+          {nextAction&&<button type="button" className="button secondary small" disabled={busy||navigating} onClick={nextAction.open}>{nextAction.label}</button>}
+        </div>
         <div className="onsite-qty"><span>Planned <strong>{row.planned??'—'}</strong></span><span>Installed quantity <strong>{row.installed??'—'}</strong></span><span>Parts still to install <strong>{row.outstanding}</strong></span></div>
         {row.request&&<div className="onsite-note"><strong><span>Delivered quantity</span> {row.delivered} / {row.request.quantity}</strong><p>{row.request.message}</p></div>}
         {row.due&&<p><strong>Follow-up due date</strong> <time dateTime={row.due}>{row.due}</time></p>}
@@ -296,25 +299,47 @@ export default function OnsiteActions({project,role,account,api,write,openPart,o
         </div>}
         {available&&customer&&row.state==='delivery'&&<div className="onsite-tools"><label>Quantity delivered now<input ref={deliveryInput} type="number" min="1" max={(row.request?.quantity||0)-row.delivered} value={quantity} onChange={e=>{markDraft(true);setQuantity(e.target.value);}}/></label><button className="button primary small" disabled={busy} onClick={()=>save('deliver')}>Save delivery</button></div>}
         {canRoute&&<div className="onsite-flow-form">
-          <label>Route this work<select ref={routeSelect} value={action} onChange={e=>{if(editing&&!canNavigate())return;setEditing(false);markDraft(!!e.target.value);setAction(e.target.value);setDueDate(row.due||'');}}><option value="">Choose an action</option>
+          <label>Route this work<select ref={routeSelect} aria-label="Route this work" value={action} onChange={e=>{if(editing&&!canNavigate())return;setEditing(false);markDraft(!!e.target.value);setAction(e.target.value);setDueDate(row.due||'');}}><option value="">Choose an action</option>
             {row.canHandoff&&<option value="handoff">Send shift handover</option>}
             {lead&&<><option value="assign">Assign internal follow-up</option>{!row.request&&<option value="request">Share delivery request</option>}
               {!row.carryover&&<option value="carryover">Approve carryover</option>}</>}</select></label>
           {action&&<form onSubmit={e=>{e.preventDefault();save(action);}}>
-            <label>Engineer username<input required value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Active engineer account"/></label>
+            <label>Engineer username<select aria-label="Engineer username" required value={owner} disabled={!assigneeReady||busy} onChange={e=>setOwner(e.target.value)}>
+              <option value="">{assigneeLoading?'Loading eligible engineers…':'Choose an engineer'}</option>
+              {owner&&!assignees.some(user=>user.id===owner)&&<option value={owner} disabled>{owner}</option>}
+              {assigneeReady&&assignees.map(user=><option key={user.id} value={user.id} data-no-translate>{user.name} ({user.id})</option>)}
+            </select></label>
+            {assigneeError&&<div role="alert"><p>{assigneeError}</p><button type="button" className="text-button" onClick={()=>setAssigneeRetry(v=>v+1)}>Retry engineer list</button></div>}
+            {assigneeReady&&!assignees.length&&<p role="status">No eligible engineers. Ask the team lead to update project and machine access.</p>}
             <label>Follow-up due date<input type="date" required value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
             {action==='request'&&<label>Requested quantity<input type="number" min="1" max={row.outstanding} required value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>}
             <label>{['request','carryover'].includes(action)?'Customer-facing instruction':'Internal next action'}<textarea required maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label>
             {action==='carryover'&&<label className="onsite-check"><input type="checkbox" required checked={permitted} onChange={e=>setPermitted(e.target.checked)}/>Project rules permit carryover</label>}
-            <button className="button primary small" disabled={busy}>Save handoff</button>
+            <button className="button primary small" disabled={busy||!assigneeReady||!assignees.some(user=>user.id===owner)}>{actionLabels[action]}</button>
           </form>}
         </div>}
       </div>}
     </div>}
+    <details className="panel onsite-guide">
+      <summary>{customer?'How to use project updates':lead?'Team lead work guide':'Engineer work guide'}</summary>
+      <div className="onsite-guide-content">
+        <ol>
+          {customer?<><li>Open the report to see progress through its cutoff date.</li><li>Use My requests to find delivery requests that need a response.</li><li>Record deliveries when requested. The engineer records the installation result.</li></>:
+          lead?<><li>Check My actions for blocked work or results that need verification.</li><li>Open Issue approvals to request more information or approve an issue. Publishing a customer summary is a separate choice.</li><li>Check the report before sharing it with the customer.</li></>:
+          <><li>Choose My actions and open a part assigned to you or your engineering team.</li><li>Record the installation result. If work is blocked, report an issue for the team lead.</li><li>When you receive a shift handover, open the part and accept it.</li></>}
+        </ol>
+        <div className="onsite-buttons">
+          {customer?<><button type="button" className="button secondary small" onClick={()=>leave(openProgress)}>Open customer overview</button><button type="button" className="button secondary small" onClick={()=>leave(report)}>{handover?'View handover report':'Open daily progress report'}</button></>:
+          lead?<><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openApprovals)}>Open issue approvals</button><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(report)}>Review project report</button></>:
+          <><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openChecklist)}>Open replacement checklist</button><button type="button" className="button secondary small" disabled={busy||navigating} onClick={()=>leave(openIssues)}>Open parts issues</button></>}
+        </div>
+      </div>
+    </details>
     {lead&&data?.enabled&&<div className="panel onsite-closeout"><div><h2>Project closeout</h2><p>{data.numbers.pending} open part records · {data.numbers.externalIssues} open catalogue issues</p></div>
       <div className="onsite-buttons">{data.numbers.externalIssues>0&&<button className="button secondary small" onClick={()=>leave(openIssues)}>Browse open issues</button>}
         {project.status==='Active'&&<button className="button primary small" disabled={busy||queued>0||data.numbers.pending>0||data.numbers.externalIssues>0}
           onClick={()=>leave(()=>{const prompt='Finish this project and make the handover report available?';if(confirm(document.documentElement.lang==='th'?thaiText(prompt):prompt))void runTask(()=>finish(data.revision));})}>Finish project</button>}</div></div>}
+    {lead&&data?.enabled&&project.status==='Active'&&<details className="panel closeout-override"><summary>Admin closeout exception</summary><p>Close with outstanding work only when authorized. This does not resolve parts or issues, approve carryover, or certify machine acceptance. The reason and a snapshot will be recorded.</p><form onSubmit={e=>{e.preventDefault();if(queued)return;leave(()=>void runTask(async()=>{try{await finish(data.revision,{password:overridePassword,reason:overrideReason});setOverrideReason('');}finally{setOverridePassword('');}}));}}><label>Reason for closeout exception<textarea required minLength={20} maxLength={2000} value={overrideReason} onChange={e=>setOverrideReason(e.target.value)} placeholder="Explain why the visit must close and how the outstanding work will be followed up."/></label><label>Current admin password<input required type="password" maxLength={128} autoComplete="current-password" value={overridePassword} onChange={e=>setOverridePassword(e.target.value)}/></label><p>{data.numbers.pending} open part records · {data.numbers.externalIssues} open catalogue issues</p><button className="button danger" disabled={busy||queued>0||overrideReason.trim().length<20||!overridePassword}>Confirm closeout exception</button>{queued>0&&<p>Sync or discard pending device saves before closing.</p>}</form></details>}
     {handover&&!customer&&<div className="onsite-buttons"><button className="button secondary small" onClick={()=>leave(report)}>View handover report</button></div>}
   </section>;
 }

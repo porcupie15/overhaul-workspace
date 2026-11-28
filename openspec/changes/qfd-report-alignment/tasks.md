@@ -1,5 +1,30 @@
 # QFD · Overhaul Workspace Local acceptance
 
+## Production service review · 27 November 2026
+
+This section targets the published Overhaul Workspace and its current source in `outputs/releases/20261123-workspace/app`, not the older Local Line 6 checkout. Two independent agents review live production read-only as onsite Engineer and Lead/Executive/Customer stakeholders. They are software reviewers, not participating Krones engineers. Implementation and write scenarios use isolated synthetic data; production project records are not test fixtures. Earlier local evidence below remains historical.
+
+The target is 100 points using the same checks before/after: role-specific next action and ownership 15; reliable routing/recipient selection 15; quantity and progress meaning 15; approval/customer privacy 15; analytics/report traceability 15; visible save/sync/error states 10; laptop/mobile/keyboard usability 10; actual field-user acceptance 5. Each acceptance item needs observed evidence; untested credit is not awarded. Passing automated scenarios is not field acceptance.
+
+| ID | Acceptance check | Status | Evidence |
+|---|---|---|---|
+| SR-01 / EN-02, TL-02 | Current owner and next action remain visible without expanding the full guide; queue prioritizes critical and due work deterministically. | Pass | Live review reproduced the problem. `service-review-browser.cjs` now asserts the whole action strip fits 1340x594; final rendered image inspected. Urgency/locate pagination and deterministic ties pass `onsite-service-review.mjs`. |
+| SR-02 / TL-02, EN-01 | Handover recipient is selected from active accounts eligible for the exact project/machine; Customer cannot retrieve internal roster. | Pass | Scoped GET returns only eligible id/name; Customer, wrong part, wrong owner/project/site/machine denied in focused tests. Browser selects a recipient and completes the handover, including keyboard continuation. |
+| SR-03 / TL-03, CU-02 | Each routing submit button states its actual effect; customer publication remains explicit and permission checked. | Pass | Route-specific labels implemented; approval/publication boundary exercised with Engineer→Lead→Customer synthetic browser scenario and existing API/privacy suite. |
+| SR-04 / EN-02, CU-01 | Unrecorded replacement entries are explicit in the summary; part completion is distinct from activity progress and acceptance. | Pass | Explicit unrecorded/below/above counts and distinct Done/activity/acceptance wording. Synthetic browser and live Admin smoke confirm counts; quantities not changed. |
+| SR-05 / OP-01 | Online/offline/pending sync status remains visible on desktop/mobile and failures preserve drafts. | Pass | Sync status is visible and announced. Offline queue suite passes; synthetic503 read failure shows retry and recovers. Live visibility checked. |
+| SR-06 / TL-01, CU-01 | Stakeholder metrics and reports use labeled denominators/cutoffs; available exports can be traced to source records. | Pass | Snapshot-scoped UTF8 CSV with denominators, IDs, origin and as-of fields; formula/newline/quoting tests and actual browser download pass. Latest report no longer claims historical-day scope. |
+| SR-07 / OP-03 | Retest changed paths at 1340x594, 1024x768 and 390px, EN/TH, keyboard and role-specific synthetic sessions. | Pass | 14 browser checks with isolated three-role contexts, EN/TH, three widths, owner picker keyboard, publication/privacy and read-error recovery. Production read-only smoke covers seven checks; no business records changed. |
+| SR-08 / FIELD-01 | Real onsite Engineer, Lead and Customer complete the handoff without coaching. | Not Tested | Requires actual permissioned field participants; agents cannot replace them. |
+
+Final acceptance for this scoped review: **95/95 software points supported; field-user acceptance 0/5 (Not Tested); 95/100 overall**. This is a defined acceptance checklist, not a reliability percentage or a user satisfaction score. No same-rubric numeric baseline was recorded; the earlier heuristic78/100 is not a comparable before score.
+
+Evidence: all21 groups in tools/test.mjs passed; focused onsite/CSV tests, TypeScript and production build passed. Independent stakeholder rereview found no new P1/P2 in the changed code. Browser results, final screenshot, build/test logs and production smoke are under ignored .sites-runtime/service-review. Production version b90ccbb6-79be-444b-9e68-56c880807542; prior version ebb7da64-bd2b-4108-abb2-e5b16dfb8655 retained as rollback reference. Release configuration verified Turso only, no D1 binding, existing R2 and keep_vars. No schema migration or production business-record write was executed.
+
+Residual: the baseline reviewer observed intermittent GET /api/projects500. Root's fresh read returned200; root cause was not reproduced or established. The explicit retry/failed-load state is verified, but is not proof the server-side intermittent condition is eliminated. Physical field devices, long-term analysis utility, real company Customer sessions, load/penetration testing and actual user comprehension remain outside these checks.
+
+
+
 Source: `outputs/Overhaul_Workspace_Cooperative_Project_TH_QFD.md`. Target: isolated Line 6 training workspace on `127.0.0.1:5184`, opened through `http://127.0.0.1:5182/line6-full`. The local launcher uses Wrangler `--local` and the Line 6 state directory.
 
 Sections 2.1–2.2, 3.2 (H1–H7), 4.1–4.5 and Appendix A supply software requirements. Sections 1, 3–3.1 and the HoQ priorities explain design decisions. Section 5 and Appendices B–D contain prior evidence, simulation or pilot materials. Section 6 and H7's user criterion require field evaluation. Quotation decisions, ERP purchasing, service pricing and manpower planning are outside this report's implementation scope (§2).

@@ -21,7 +21,18 @@ await call(path,{method:'POST',session:lead,status:409,body:{revision:0,action:'
 await save({action:'assign',machine:part.machine,position:'FU1',account:'staff b',plan:{startDate:'2026-11-02',endDate:'2026-11-04'}},lead,409);
 await save({action:'require',machine:part.machine,required:2,plan:{startDate:'2026-11-01',endDate:'2026-11-05'}});
 assert.equal((await get(lead)).requirements[0].required,2);
-await call('projects/'+p.id+'/lifecycle',{method:'PUT',session:lead,body:{version:(await call('projects/'+p.id+'/revision',{session:lead})).revision,status:'Finished'}});
+const projectPath='projects/'+p.id;
+const beforeCloseout=await call(projectPath,{session:lead});
+await call(projectPath+'/lifecycle',{method:'PUT',session:lead,status:409,body:{version:beforeCloseout.project.revision,status:'Finished'}});
+const blocked=await call(projectPath,{session:lead});
+assert.equal(blocked.project.status,'Active');assert.equal(blocked.project.revision,beforeCloseout.project.revision);
+// These staffing fixtures retain incomplete parts; close only through the audited admin exception.
+const closeReason='Synthetic staffing test: retain unfinished parts while verifying the finished-project manpower lock.';
+const closed=await call(projectPath+'/lifecycle',{method:'PUT',session:lead,body:{version:blocked.project.revision,status:'Finished',override:{password:passwords.team_lead,reason:closeReason}}});
+const history=(await call(projectPath+'/closeout-overrides',{session:lead})).overrides;
+assert.equal(history.length,1);assert.equal(history[0].id,closed.overrideId);assert.equal(history[0].reason,closeReason);
+assert.deepEqual(history[0].snapshot.pending.map(item=>item.id).sort(),beforeCloseout.parts.map(item=>item.id).sort());
+assert.equal((await call(projectPath,{session:lead})).project.status,'Finished');
 await save({action:'position',machine:part.machine,prefix:'ET'},lead,409);
-console.log('PASS Manpower on HTTPS for random project IDs: role/project/machine scopes, own actual dates, no coworker edits, stale saves, overlap, targets and finished lock. '+requests+' calls.');
+console.log('PASS Manpower on HTTPS for random project IDs: role/project/machine scopes, own actual dates, no coworker edits, stale saves, overlap, targets, closeout gate, audited exception and finished lock. '+requests+' calls.');
 

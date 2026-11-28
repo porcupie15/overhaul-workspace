@@ -1,12 +1,23 @@
 # Overhaul Workspace
 
-Editable source for the Krones service workspace. Release 2026.11.23.2 merges the verified Line6 UI, scoped guided workflow, reporting and Manpower Plan.
+Source for the Overhaul Workspace service application. The current source baseline is **2026.11.28.2**, matching the application modules and assets shipped to the live website.
+
+- [Live application](https://overhaul-team-k.gspd-fluk13.workers.dev/)
+- [Live version metadata](https://overhaul-team-k.gspd-fluk13.workers.dev/api/meta)
+- [Release record](docs/LATEST-RELEASE.json)
+- [Company installation and transition guide](docs/COMPANY-HANDOVER.md)
 
 ## Runtime and data
 
 Production: Cloudflare Workers, **Turso only**, R2 for files. `deployment/production.wrangler.reference.json` is the Turso-only reference. Keep existing Worker secrets; never deploy a D1 production binding. Local SQLite/D1 emulation is test-only and never replaces Turso data.
 
 The browser calls the authenticated API; project, machine, account and customer-company permissions are enforced server-side. GitHub stores code, not project rows, photos, passwords or recovery codes. The GitHub Actions workflow checks the source and does not publish automatically.
+
+## Latest release
+
+Release 2026.11.28.2 includes compact, equal-scale progress displays, consistent responsive controls, project and machine search, a bilingual interactive CF-01/CF-02 guide, scoped work routing and closeout review, operational-machine filtering, and corrections to report privacy, cutoff history and dashboard calculations.
+
+This repository contains code and instructional assets, not access to the operational database or production secrets. The reference website contains constructed service scenarios; its records are not field-performance evidence. Local checks do not constitute company UAT.
 
 ## Features
 
@@ -20,7 +31,7 @@ The browser calls the authenticated API; project, machine, account and customer-
 
 ## Guided workflow policy
 
-Existing projects retain their existing closeout policy. Lead opens My Actions and explicitly enables guided workflow on an Active project. New-project UI defaults the visible opt-in to enabled. Once enabled it cannot be disabled to bypass closeout. Customer delivery remains separate from Engineer installation. Acceptance of a machine under the Service SOP remains a human decision.
+Guided workflow is always enabled. Existing records receive an additive upgrade, and attempts to disable the workflow are rejected. Administration can use a password-confirmed closeout exception with a required reason and audit history. Customer delivery remains separate from Engineer installation. Formal machine acceptance under the Service SOP remains a human decision.
 
 No preview host or fixed project UUID is required by production features. Optional `?visit=<uuid>` opens a selected visit after authentication and normal authorization.
 
@@ -49,7 +60,7 @@ Set `PYTHON` to an installed interpreter if `python` is unavailable. Tests use i
 
 ## Release and recovery
 
-Build first, then prepare a release using `node tools/package-turso-production.mjs <unique-release-name>`. Review its generated config: `DATABASE_PROVIDER=turso`, no D1 bindings, existing R2 bucket and `keep_vars=true`. Deploy only the prepared Turso release. Keep the prior Cloudflare version and code commit as rollback references. Secret values are neither exported nor stored in this repository.
+Build first, then prepare a release using `node tools/package-turso-production.mjs <unique-release-name>`. The checked-in production reference identifies the existing deployment; review or replace it before targeting another account. Never reuse existing account settings for a new company installation. Review the generated config: `DATABASE_PROVIDER=turso`, no D1 bindings, existing R2 bucket and `keep_vars=true`. Deploy only the prepared Turso release. Keep the prior Cloudflare version and code commit as rollback references. Secret values are neither exported nor stored in this repository.
 
 Rolling back Worker code does not restore database rows or files. Schema changes in this release are additive. Local fixtures and historical prepared D1 bundles are never a production deployment target. See the release record in the owner's workspace for prior/current Cloudflare IDs and validation evidence.
 

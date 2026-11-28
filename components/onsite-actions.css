@@ -20,6 +20,14 @@
 .onsite-queue-body>button>span:first-child{min-width:0;overflow-wrap:anywhere}
 .onsite-queue button small,.onsite-queue button strong{display:block}
 .onsite-pill{font-size:11px;color:#234983;background:#eaf1fd;padding:4px 7px;border-radius:7px}
+.onsite-queue-state{display:grid;gap:5px;justify-items:end;flex-shrink:0;max-width:48%;text-align:right}
+.onsite-queue-state small{font-size:11px}
+.onsite-queue-state .onsite-urgency{color:#9a351e;font-weight:700}
+.onsite-current-action{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:9px;border-block:1px solid #d6e1ef}
+.onsite-current-action>div{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.onsite-current-action strong{font-size:12px}
+.onsite-current-action p,.onsite-current-action small{font-size:12px;color:#415674}
+.onsite-current-action button{max-width:48%;white-space:normal;flex-shrink:0}
 .onsite-detail,.onsite-flow-form,.onsite-flow-form form{display:grid;gap:11px;min-width:0}
 .onsite-detail h2,.onsite-detail p,.onsite-closeout h2{margin:0}
 .onsite-note{background:#eef4fc;padding:10px 12px;border-radius:7px;overflow-wrap:anywhere}
@@ -53,3 +61,14 @@
 .onsite-guide-item{display:flex;flex-wrap:wrap;gap:4px 8px;color:#234983}
 .onsite-guide button{min-height:40px;max-width:100%;white-space:normal}
 @media(max-width:940px){.onsite-guide button{min-height:44px}}
+
+/* Put the selected job before reference help, without changing focus order. */
+.onsite-workspace{gap:12px}
+.onsite-heading h1{font-size:28px;margin:0 0 4px}
+.onsite-heading p{font-size:13px;line-height:1.5}
+.onsite-metrics{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+.onsite-metrics div{display:flex;align-items:baseline;gap:6px;padding:4px 0;border:0;background:transparent;border-radius:0}
+.onsite-metrics strong{font-size:18px}
+.onsite-detail{gap:7px;scroll-margin-top:76px}
+.onsite-part-nav{padding:0 0 6px}
+@media(min-width:941px){.onsite-detail{padding:14px}.onsite-detail h2{font-size:20px}.onsite-current-action{padding-block:7px}}

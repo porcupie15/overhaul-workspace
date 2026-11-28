@@ -2,8 +2,8 @@
 
 import {useEffect,useState} from 'react';
 import {ResponsiveContainer,ComposedChart,Bar,Line,XAxis,YAxis,Tooltip,Legend,CartesianGrid} from 'recharts';
-import {ArrowDownRight,ArrowRight,CalendarDays,Printer,RefreshCw} from 'lucide-react';
-import {buildPortfolioReport,portfolioSiteRows,portfolioTaskColor} from '../lib/portfolio-report.mjs';
+import {ArrowDownRight,ArrowRight,CalendarDays,Download,Printer,RefreshCw} from 'lucide-react';
+import {buildPortfolioCsv,buildPortfolioReport,portfolioSiteRows,portfolioTaskColor} from '../lib/portfolio-report.mjs';
 import {launchPrintReport} from '../lib/print-report.mjs';
 import {bangkokDate} from '../lib/work-domain.mjs';
 
@@ -77,7 +77,7 @@ export default function ExecutiveDashboard({api,onProject}:{api:(path:string)=>P
  const overdueTasks=total(projects,'overdue_tasks'),seriousIssues=total(projects,'serious_issues');
  const cards=[
   {label:'Projects in selected period',value:projects.length,detail:(onTime+late+unknown)+' finished · '+(projects.length-onTime-late-unknown)+' open'},
-  {label:'On-time finish rate',value:ratio(onTime,onTime+late),detail:onTime+' on time · '+late+' late · '+unknown+' missing finish date'},
+  {label:'On-time finish rate',value:ratio(onTime,onTime+late),detail:onTime+' / '+(onTime+late)+' dated finishes on time · '+unknown+' missing finish date'},
   {label:'Projects past their end date',value:overdue,detail:dueSoon+' more due within 14 days'},
   {label:'Tasks finished',value:ratio(done,allTasks),detail:done+' of '+allTasks+' tasks · '+overdueTasks+' overdue'},
   {label:'Projects with every task finished',value:allComplete,detail:noPlan+' projects without a task plan'},
@@ -123,10 +123,17 @@ export default function ExecutiveDashboard({api,onProject}:{api:(path:string)=>P
   finally{setReporting(false);}
  }
  function changeScope(next:Partial<Scope>){setActiveKpi(null);setPage(0);setDueMonth('');setReportError('');setScope(previous=>({...previous,...next}));}
+ function downloadCsv(){
+  if(!snapshot||loading||error)return;
+  const url=URL.createObjectURL(new Blob([buildPortfolioCsv(snapshot,scope.site)],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='overhaul-projects-'+snapshot.start+'-to-'+snapshot.end+'.csv';
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
 
  return <section className="executive-dashboard">
   <div className="heading"><div><h1>Executive dashboard{scope.mode==='year'?' · '+scope.year:''}</h1><p>Project delivery, task completion and issues across your sites.</p></div>
    <div className="portfolio-dashboard-actions"><button type="button" className="button primary" disabled={!snapshot||loading||!!error||reporting} onClick={()=>void printReport()}><Printer size={16}/>{reporting?'Preparing report…':'Print / Save PDF'}</button>
+   <button type="button" className="button secondary" disabled={!snapshot||loading||!!error} onClick={downloadCsv}><Download size={16}/>Download project CSV</button>
    <button type="button" className="button secondary" disabled={loading} onClick={()=>refresh(value=>value+1)}><RefreshCw size={16}/>Refresh dashboard</button></div>
   </div>
   <div className="panel executive-filters">
@@ -142,6 +149,7 @@ export default function ExecutiveDashboard({api,onProject}:{api:(path:string)=>P
   {loading&&<p role="status">Loading portfolio…</p>}
   {!loading&&!error&&snapshot&&<>
    <p className="executive-period"><CalendarDays size={16}/>{displayDate(snapshot.start)} – {displayDate(snapshot.end)} · Current status as of {displayDate(snapshot.today)} (Bangkok)</p>
+   <details className="analytics-definition"><summary>How figures and CSV are calculated</summary><p><span>On-time finish rate</span>: {onTime} / {onTime+late} <span>finished projects with a recorded finish date</span>.</p><p>Open projects and missing finish dates are excluded. Task completion counts recorded tasks; projects without a task plan are excluded.</p><p>CSV includes all projects in the selected period and site, before table filters, using this saved dashboard state.</p></details>
    {!projects.length?<div className="panel"><h2>No projects in this period</h2><p className="subtle">Choose a different site or expand the dates.</p></div>:<>
     <div className="executive-kpis">{cards.map((card,index)=><article className="kpi portfolio-kpi-card" key={card.label} onMouseEnter={()=>{if(window.matchMedia('(hover: hover)').matches)setActiveKpi(index);}} onMouseLeave={()=>{if(window.matchMedia('(hover: hover)').matches)setActiveKpi(current=>current===index?null:current);}} onKeyDown={e=>{if(e.key==='Escape')setActiveKpi(null);}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setActiveKpi(null);}}>
      <button type="button" className="portfolio-kpi-trigger" aria-expanded={activeKpi===index} aria-controls={'kpi-sites-'+index} onClick={()=>setActiveKpi(current=>current===index?null:index)}>
@@ -173,10 +181,11 @@ export default function ExecutiveDashboard({api,onProject}:{api:(path:string)=>P
     <div className="executive-summary">
      <article className="panel"><div className="panel-title"><div><h2>Work progress by site</h2><p>Compare task completion and open high or critical issues. Select a site to review it.</p></div></div>
       <div className="executive-sites">{siteRows.map(row=><button type="button" key={row.id} className="executive-site" aria-pressed={scope.site===row.id} onClick={()=>changeScope({site:scope.site===row.id?'':row.id})}>
-       <span className="portfolio-site-title"><strong>{row.name}</strong><ArrowRight size={15} aria-hidden="true"/></span>
-       <span className="portfolio-site-metric"><span>{row.tasks?row.done+' of '+row.tasks+' tasks complete':'No task plan'}</span>{row.tasks>0&&<strong>{ratio(row.done,row.tasks)}</strong>}</span>
-       {row.tasks>0&&<span className="portfolio-chart-track" aria-hidden="true"><span style={{width:row.done/row.tasks*100+'%',backgroundColor:portfolioTaskColor}}/></span>}
-       <span className="portfolio-site-footer"><small>{row.closed} of {row.projects} projects closed</small><small className={row.serious?'portfolio-site-alert':''}>{row.serious} high or critical issues</small></span>
+       <span className="portfolio-site-title"><strong>{row.name}</strong><small>{row.closed} of {row.projects} projects closed</small></span>
+       <span className="portfolio-site-metric"><span className="portfolio-site-completion">{row.tasks>0&&<strong>{ratio(row.done,row.tasks)}</strong>}<span>{row.tasks?row.done+' of '+row.tasks+' tasks complete':'No task plan'}</span></span>
+        {row.tasks>0&&<span className="portfolio-chart-track" aria-hidden="true"><span style={{width:row.done/row.tasks*100+'%',backgroundColor:portfolioTaskColor}}/></span>}
+       </span>
+       <span className="portfolio-site-footer"><small className={row.serious?'portfolio-site-alert':''}>{row.serious} high or critical issues</small><ArrowRight size={16} aria-hidden="true"/></span>
       </button>)}</div>
      </article>
     </div>

@@ -143,7 +143,8 @@ assert.equal((await call('companies','POST',{name:'Scoped customer',password:'sc
 assert.equal(taskMetrics({planned_days:4,start_date:'2026-11-01',progress:25},'2026-11-01').earnedPoints,1);assert.equal(weightedProgress([{planned_days:4,progress:25},{planned_days:1,progress:100}]).percentage,40);
 full=(await call('projects/'+pid,'GET',undefined,lead)).data;await call(`projects/${pid}/delete`,'PUT',{},lead);assert.equal((await call(`projects/${pid}/purge`,'POST',{confirm:'Work plan tests',current_password:pass.team_lead},lead)).status,200);assert.equal(objects.size,0);assert.equal(native.prepare('SELECT COUNT(*) AS n FROM work_tasks WHERE project_id=?').get(pid).n,0);
 const otherRevision=(await call('projects/'+other,'GET',undefined,lead)).data.project.revision;
-assert.equal((await call(`projects/${other}/lifecycle`,'PUT',{version:otherRevision,status:'Finished'},lead)).status,200);
+assert.equal((await call(`projects/${other}/lifecycle`,'PUT',{version:otherRevision,status:'Finished'},lead)).status,409);
+assert.equal((await call(`projects/${other}/lifecycle`,'PUT',{version:otherRevision,status:'Finished',override:{password:pass.team_lead,reason:'Controlled planning fixture closeout with outstanding work retained.'}},lead)).status,200);
 assert.equal((await call(`projects/${other}/report?mode=latest&format=xlsx`,'GET',undefined,lead)).status,200);
 for(const endpoint of ['engineers','companies']){
  assert.equal((await call(endpoint,'GET',undefined,lead)).data.projects.find(project=>project.id===other).status,'Finished');
